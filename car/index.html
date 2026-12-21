@@ -51,24 +51,44 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 #keys button:focus-visible,#check:focus-visible{outline:3px solid var(--mint)}
 @media(max-height:550px) and (min-width:671px){#home h1{font-size:30px;margin:7px 0}#home small{margin-top:6px;font-size:12px}#home header{font-size:18px}#home svg{width:32px;height:32px}#feedback{margin:6px 0;min-height:24px}#out{margin:10px 0}#out b{height:54px}#check{min-height:42px}#keys button{height:62px}}
 @media(max-width:670px){#home small{margin:9px 0}#home h1{margin-top:14px}#home p{max-width:100%}#feedback{margin:8px 0}}
+#lab{padding:clamp(16px,3vw,30px);background:#0b1726cc;border:1px solid var(--edge);border-radius:26px;display:grid;gap:10px}
+#lab h2{margin:0;font-size:21px;letter-spacing:-.5px}#lab h2:nth-of-type(2){margin-top:12px;border-top:1px solid var(--edge);padding-top:19px}
+#lab p{margin:0 0 4px;max-width:none;font-size:16px}#lab div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#lab button{font-size:16px;font-weight:620;padding:9px 10px;min-height:47px}#lab button[aria-pressed=true],#flip[aria-pressed=true]{background:var(--mint);color:#092633}
+#lab div button{color:var(--mint);background:#112c33;border-color:#385858}#lab div button:hover{border-color:var(--mint)}#lab div button[aria-pressed=true]{color:#092633;background:var(--mint)}
+#back{display:inline-block;color:var(--mint);font-weight:620;text-underline-offset:4px;margin-top:18px}
+#sample{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;transform:rotate(180deg);background:radial-gradient(ellipse,#183d53,#080e18 76%);text-align:center}
+#sample b{font-size:clamp(26px,6vw,74px);letter-spacing:-.05em;line-height:1.1}#sample span{font-size:clamp(45px,13vh,120px);color:var(--mint);line-height:1.15}
+#sample small{letter-spacing:.14em;margin-top:12px}#stage.demo nav{opacity:1;pointer-events:auto}#stage.demo{cursor:auto}
 </style>
 <main id="home">
 <article>
 <header><svg aria-hidden="true" viewBox="0 0 56 56"><rect x="10" y="9" width="43" height="32" rx="7" fill="none" stroke="#73f1d4" stroke-width="4"/><rect x="3" y="22" width="17" height="29" rx="4" fill="#142c40" stroke="#73f1d4" stroke-width="4"/><path d="M34 15 24 34l10-5 10 5Z" fill="#fff"/></svg>DriveMirror</header>
-<h1>Pair your iPhone</h1><p>Join your iPhone’s hotspot. In DriveMirror, select <strong>Web</strong> and enter the four digits here.</p>
+<h1 id="headline">Pair your iPhone</h1><p id="intro">Join your iPhone’s hotspot. In DriveMirror, select <strong>Web</strong> and enter the four digits here.</p>
 <div id="out" aria-label="Pairing code"><b class="next"></b><b></b><b></b><b></b></div>
 <p role="status" id="feedback">Allow local network access if prompted.</p>
 <button id="check">Check connection</button>
 <div id="detail" hidden></div>
+<a href="?v=3" id="back" hidden>Open the pairing screen →</a>
 <noscript>Enable JavaScript to use this viewer.</noscript>
 <small>Web 3 · Parked only · Bluetooth audio</small>
 </article>
 <section id="keys" aria-label="Number pad"></section>
+<section id="lab" hidden aria-label="Connection tests">
+ <h2>Simulate a restriction</h2>
+ <p>These tests stay in this tab. No phone needed.</p>
+ <button id="silent">Access allowed, no reply</button>
+ <button id="denied">Permission denied</button>
+ <button id="preview">Preview upside-down landscape</button>
+ <h2>Check your iPhone</h2>
+ <p>Join its hotspot and start Web mode. Each button checks one local connection without pairing.</p>
+ <div><button id="socket">Direct only</button><button id="http">HTTP only</button></div>
+</section>
 </main>
 <section id="stage" hidden aria-label="Shared screen">
-<div id="picture"><img id="media" alt="Mirrored iPhone" hidden></div>
+<div id="picture"><img id="media" alt="Mirrored iPhone" hidden><div id="sample" hidden><span>↑</span><b>This way up</b><small>LANDSCAPE PREVIEW</small></div></div>
 <div id="message" role="status">Connected. Approve screen sharing on your iPhone.</div>
-<nav id="controls"><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
+<nav id="controls"><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="flip" hidden aria-pressed="false">Flip 180°</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
 </section>
 <script>
 'use strict'
@@ -99,6 +119,7 @@ document.addEventListener('securitypolicyviolation',e=>{
   if(e.effectiveDirective==='connect-src'&&e.disposition==='enforce')policyBlocked=true
 })
 async function permissionState(){
+  if(simulated())return probe==='denied'?'denied':'granted'
   try{
     const p=await navigator.permissions.query({name:'local-network'})
     if(['denied','granted','prompt'].includes(p.state))return p.state
@@ -122,6 +143,7 @@ async function localFetch(path,headers=null,closing=false){
   const init={method:headers?'POST':'GET',credentials:'omit',referrerPolicy:'no-referrer',
     redirect:'error',cache:'no-store',mode:'cors',headers:headers||{},keepalive:closing}
   const request=async(literal,limit)=>{
+    if(labMode && (probe!=='http'||path!=='/'||headers))throw new TypeError('Test restriction')
     const control=new AbortController()
     const timer=setTimeout(()=>control.abort(),limit)
     try{
@@ -171,6 +193,7 @@ async function diagnose(e){
     return 'The phone replied, but pairing did not finish. Check the iPhone status.'
   }
   transportInfo('Phone check',access,elapsed)
+  if(labMode && probe==='http')return 'No HTTP reply on port 8080. Direct was not tested.'
   if(directIssue && access==='granted')return 'Neither direct nor HTTP reached the iPhone. Check the iPhone self-check and the Tesla Wi-Fi name. No code was sent.'
   if(e.name==='AbortError')return 'Timed out before pairing. Check the iPhone hotspot name and Web mode.'
   if(access==='granted')return 'Access allowed, but no reply from the iPhone. Check the Wi-Fi name on the car. No code was sent.'
@@ -180,7 +203,9 @@ async function diagnose(e){
 // Version 3 tries a single persistent socket only on the phone's Web 3 link.
 // A failed initial hello can fall back to HTTP. Never retry a PIN or a frame
 // over a different connection. Either path uses the same encrypted messages.
-const directMode=location.search==='?v=3'
+const labMode=location.search==='?v=3&test=1'
+const startFlipped=location.search==='?v=3&flip=1'
+const directMode=location.search==='?v=3'||labMode||startFlipped
 const directURL='ws://172.20.10.1:8765/'
 let direct=null,routeLabel='',directIssue=''
 function closeDirect(){
@@ -188,6 +213,7 @@ function closeDirect(){
   if(old)old.stop()
 }
 function makeSocket(){
+  if(labMode&&probe!=='socket')throw new TypeError('Test restriction')
   const ws=new WebSocket(directURL,'drivemirror-v1')
   ws.binaryType='arraybuffer'
   let pending=null,stopped=false
@@ -228,9 +254,10 @@ function makeSocket(){
 }
 async function viaPhone(path,headers,closing){
   available()
+  if(labMode && (path!=='/'||headers||!probe))throw specific('Pairing is disabled in test mode.')
   if(path==='/'){
     closeDirect();routeLabel='';directIssue=''
-    if(directMode && typeof WebSocket==='function'){
+    if(directMode && probe!=='http' && typeof WebSocket==='function'){
       const then=Date.now()
       try{
         const conn=makeSocket();direct=conn
@@ -241,7 +268,12 @@ async function viaPhone(path,headers,closing){
         closeDirect()
         directIssue='Direct '+(error.name==='SecurityError'?'blocked':'unavailable')+' '+(Date.now()-then)+' ms'
       }
-    }else if(directMode)directIssue='Direct unsupported'
+    }else if(directMode&&probe!=='http')directIssue='Direct unsupported'
+    if(labMode&&probe==='socket'){
+      const access=await permissionState()
+      detail(directIssue+' · Local access '+access)
+      throw specific(access==='denied'?'Local network access denied. Check this site’s permissions.':'No Direct reply on port 8765. HTTP was not tested.')
+    }
     routeLabel='HTTP'
   }
   if(routeLabel==='Direct'){
@@ -290,28 +322,49 @@ async function makeChannel(server){
   }
 }
 
-let channel=null
-$('check').onclick=async()=>{
-  if(busy||session)return
+let channel=null,probe='',previewing=false
+const labButtons=['silent','denied','socket','http','preview']
+const simulated=()=>labMode&&(probe==='silent'||probe==='denied')
+async function checkPhone(mode){
+  if(busy||session||previewing)return
+  if(labMode&&!['silent','denied','socket','http'].includes(mode))return
+  if(labMode){
+    probe=mode
+    for(const id of labButtons)$(id).setAttribute('aria-pressed',String(id===mode))
+    $('intro').textContent=simulated()?'Simulated result. No request went to your phone.':(mode==='socket'?'Live check · Direct on port 8765':'Live check · HTTP on port 8080')
+  }
   detail();busy=true;digits='';render()
   const turn=++generation
-  $('feedback').textContent='Checking the hotspot… Allow local access if asked.'
+  $('feedback').textContent=simulated()?'Simulating a failed connection…':'Checking the hotspot… Allow local access if asked.'
   try{
     await hello()
-    if(turn===generation)$('feedback').textContent='iPhone reached via '+routeLabel+'. Enter your four digits.'
+    if(turn===generation)$('feedback').textContent='iPhone reached via '+routeLabel+(labMode?'. No code was sent.':'. Enter your four digits.')
   }catch(error){
     const reason=await diagnose(error)
     if(turn===generation)$('feedback').textContent=reason
   }finally{if(turn===generation){closeDirect();busy=false;render()}}
 }
+$('check').onclick=()=>checkPhone('')
+if(labMode){
+  document.title='DriveMirror · Connection tests'
+  for(const id of ['keys','out','check'])$(id).hidden=true
+  $('lab').hidden=false;$('back').hidden=false
+  $('headline').textContent='Test the viewer'
+  $('intro').textContent='Choose a simulation or check your iPhone over its hotspot.'
+  $('feedback').textContent='Test mode · Pairing is disabled.'
+  for(const id of labButtons)$(id).onclick=()=>id==='preview'?showPreview():checkPhone(id)
+}else if(startFlipped){
+  $('feedback').textContent='Landscape flip enabled. Allow local network access if prompted.'
+}
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 function render(){
   Array.from($('out').children).forEach((b,i)=>{b.textContent=digits[i]?'•':'';b.classList.toggle('next',i===digits.length)})
   $('check').disabled=busy
+  if(labMode)for(const id of labButtons)$(id).disabled=busy
   Array.from($('keys').children).forEach(b=>b.disabled=busy)
 }
 function input(k){
-  if(busy||session)return
+  if(labMode||busy||session)return
   if(k==='Clear'||k==='Escape')digits=''
   else if(k==='Delete'||k==='Backspace')digits=digits.slice(0,-1)
   else if(/^[0-9]$/.test(k))digits+=k
@@ -417,6 +470,7 @@ function drawFrame(s,stage,container,media,angle,rect,w,h,force){
 }
 function viewAngle(s){
   if(s.manual!=null)return s.manual
+  if(s.flipWide&&s.rect&&s.rect.w>s.rect.h)return 180
   // The sender already normalizes the pixels with the frame metadata.
   // Padding, browser dimensions and phone orientation are independent.
   return 0
@@ -451,10 +505,12 @@ function wireMapDrag(stage,getState,redraw,reveal){
   stage.onclick=reveal
 }
 function fit(){
-  if(!session||!view.rect||$('stage').hidden)return
+  if((!session&&!previewing)||!view.rect||$('stage').hidden)return
   const stage=$('stage'),{rect,w,h}=view
   drawFrame(view,stage,$('picture'),$('media'),viewAngle(view),rect,w,h,false)
-  $('fit').setAttribute('aria-pressed',String(view.manual==null))
+  $('flip').hidden=rect.w<=rect.h
+  $('flip').setAttribute('aria-pressed',String(!!view.flipWide))
+  $('fit').setAttribute('aria-pressed',String(view.manual==null&&!view.flipWide))
 }
 function showImage(im){
   const w=im.naturalWidth,h=im.naturalHeight
@@ -462,14 +518,36 @@ function showImage(im){
   view.w=w;view.h=h;view.rect=sourceRect(view,im,w,h)
   fit()
 }
+function showPreview(){
+  if(!labMode||busy||session||previewing)return
+  previewing=true
+  view={w:1600,h:740,rect:{x:0,y:0,w:1600,h:740}}
+  $('home').hidden=true;$('stage').hidden=false;$('message').hidden=true
+  $('stage').classList.add('demo');$('sample').hidden=false
+  $('leave').textContent='Back to tests';$('zoom').hidden=true
+  fit();wake()
+}
+function leavePreview(){
+  previewing=false;view={};clearTimeout(hideTimer)
+  $('sample').hidden=true;$('stage').hidden=true;$('stage').classList.remove('demo')
+  $('home').hidden=false
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+}
+function flipWide(){
+  if(!view.rect||view.rect.w<=view.rect.h)return
+  view.flipWide=Math.abs(viewAngle(view))!==180
+  view.manual=null;view.drag=null
+  fit();wake()
+}
 function turn(change){
+  view.flipWide=false
   view.manual=change?((view.angle||0)+change)%360:null
   view.drag=null;view.fill=null;view.wideMap=false;view.focus=null
   fit();wake()
 }
 function wake(){
   clearTimeout(hideTimer);$('stage').classList.remove('dim')
-  if($('message').hidden)hideTimer=setTimeout(()=>$('stage').classList.add('dim'),3500)
+  if(!previewing&&$('message').hidden)hideTimer=setTimeout(()=>$('stage').classList.add('dim'),3500)
 }
 function note(text){
   $('media').hidden=true;$('message').textContent=text;$('message').hidden=false;wake()
@@ -488,6 +566,7 @@ function end(text,release=true){
   busy=false;digits='';render();$('feedback').textContent=text
 }
 async function pair(){
+  if(labMode)return
   detail();busy=true;render();$('feedback').textContent='Connecting…'
   const code=digits,turn=++generation
   try{
@@ -501,7 +580,7 @@ async function pair(){
     const key=await r.text()
     if(turn!==generation)return
     if(!/^[0-9a-f]{64}$/.test(key))throw Error()
-    channel=exchange;session=key;digits='';render();view={};rev=0
+    channel=exchange;session=key;digits='';render();view={flipWide:startFlipped};rev=0
     $('home').hidden=true;$('stage').hidden=false
     note('Connected. Approve full-screen sharing on your iPhone.');fit();play(turn)
   }catch(error){
@@ -544,9 +623,10 @@ wireMapDrag($('stage'),()=>view,fit,wake)
 $('controls').onclick=e=>{if(e.detail)e.target.closest('button')?.blur()}
 $('left').onclick=()=>turn(-90)
 $('right').onclick=()=>turn(90)
+$('flip').onclick=flipWide
 $('fit').onclick=()=>turn(0)
 $('zoom').onclick=()=>{changeZoom(view);fit();wake()}
-$('leave').onclick=()=>end('Disconnected. Prepare a new session on iPhone.')
+$('leave').onclick=()=>previewing?leavePreview():end('Disconnected. Prepare a new session on iPhone.')
 $('full').hidden=!document.fullscreenEnabled
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{$('full').hidden=true}}
 document.onfullscreenchange=()=>{fit();$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'}
