@@ -5,7 +5,7 @@
 <title>DriveMirror · Pair your iPhone</title>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://172.20.10.1:8080; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://172.20.10.1:8080 ws://172.20.10.1:8765; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
@@ -61,7 +61,7 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 <button id="check">Check connection</button>
 <div id="detail" hidden></div>
 <noscript>Enable JavaScript to use this viewer.</noscript>
-<small>Web 2 · Parked only · Bluetooth audio</small>
+<small>Web 3 · Parked only · Bluetooth audio</small>
 </article>
 <section id="keys" aria-label="Number pad"></section>
 </main>
@@ -113,7 +113,7 @@ function detail(text=''){
 function transportInfo(stage,access,elapsed){
   const major=/Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent||'')?.[1]
   const name={granted:'allowed',denied:'denied',prompt:'prompt',unknown:'unreported'}[access]
-  detail([stage,'Access '+name,elapsed+' ms',major?'Chrome '+major:''].filter(Boolean).join(' · '))
+  detail([directIssue,stage,'Access '+name,elapsed+' ms',major?'Chrome '+major:''].filter(Boolean).join(' · '))
 }
 async function localFetch(path,headers=null,closing=false){
   available()
@@ -171,12 +171,89 @@ async function diagnose(e){
     return 'The phone replied, but pairing did not finish. Check the iPhone status.'
   }
   transportInfo('Phone check',access,elapsed)
+  if(directIssue && access==='granted')return 'Neither direct nor HTTP reached the iPhone. Check the iPhone self-check and the Tesla Wi-Fi name. No code was sent.'
   if(e.name==='AbortError')return 'Timed out before pairing. Check the iPhone hotspot name and Web mode.'
   if(access==='granted')return 'Access allowed, but no reply from the iPhone. Check the Wi-Fi name on the car. No code was sent.'
   return 'No reply from the iPhone. Check the car’s Wi-Fi name and Web mode. No code was sent.'
 }
+
+// Version 3 tries a single persistent socket only on the phone's Web 3 link.
+// A failed initial hello can fall back to HTTP. Never retry a PIN or a frame
+// over a different connection. Either path uses the same encrypted messages.
+const directMode=location.search==='?v=3'
+const directURL='ws://172.20.10.1:8765/'
+let direct=null,routeLabel='',directIssue=''
+function closeDirect(){
+  const old=direct;direct=null
+  if(old)old.stop()
+}
+function makeSocket(){
+  const ws=new WebSocket(directURL,'drivemirror-v1')
+  ws.binaryType='arraybuffer'
+  let pending=null,stopped=false
+  function finish(err,result){
+    const job=pending;pending=null
+    if(!job)return
+    clearTimeout(job.timer)
+    if(err)job.reject(err);else job.resolve(result)
+  }
+  function stop(){
+    if(stopped)return
+    stopped=true
+    finish(specific('Direct link closed. Start a new Web session if pairing was interrupted.'))
+    try{ws.close()}catch{}
+  }
+  ws.onerror=ws.onclose=stop
+  ws.onmessage=e=>{
+    if(!pending||!(e.data instanceof ArrayBuffer)||e.data.byteLength<6||e.data.byteLength>1500100)return stop()
+    try{
+      const head=new DataView(e.data),status=head.getUint16(0),seq=head.getUint32(2)
+      if(![200,202,204,400,403,404,409,410,429].includes(status))return stop()
+      finish(null,new Response(status===204?null:e.data.slice(6),{status,headers:{'X-Mirror-Frame':String(seq)}}))
+    }catch{stop()}
+  }
+  function ask(path,headers){
+    return new Promise((resolve,reject)=>{
+      if(stopped||pending)return reject(specific('Direct link unavailable. Start Web mode again.'))
+      pending={resolve,reject,timer:setTimeout(stop,5500)}
+      const send=()=>{
+        if(ws.protocol!=='drivemirror-v1'||stopped)return stop()
+        try{ws.send(utf8(JSON.stringify([path,headers?.['X-Mirror-Message']||'',headers?.['X-Mirror-Public']||''])))}
+        catch{stop()}
+      }
+      if(ws.readyState===1)send();else if(ws.readyState===0)ws.onopen=send;else stop()
+    })
+  }
+  return {ask,stop}
+}
+async function viaPhone(path,headers,closing){
+  available()
+  if(path==='/'){
+    closeDirect();routeLabel='';directIssue=''
+    if(directMode && typeof WebSocket==='function'){
+      const then=Date.now()
+      try{
+        const conn=makeSocket();direct=conn
+        const r=await conn.ask('/',null)
+        if(direct!==conn)throw specific('This check ended.')
+        routeLabel='Direct';return r
+      }catch(error){
+        closeDirect()
+        directIssue='Direct '+(error.name==='SecurityError'?'blocked':'unavailable')+' '+(Date.now()-then)+' ms'
+      }
+    }else if(directMode)directIssue='Direct unsupported'
+    routeLabel='HTTP'
+  }
+  if(routeLabel==='Direct'){
+    const active=direct
+    if(!active)throw specific('Direct connection ended. Restart Web mode.')
+    try{return await active.ask(path,headers)}finally{if(closing)active.stop()}
+  }
+  return localFetch(path,headers,closing)
+}
+
 async function hello(){
-  const r=await localFetch('/')
+  const r=await viaPhone('/')
   if(r.status===409)throw specific('Already paired. Start a new Web session on the iPhone.')
   if(r.status===410)throw specific('Session expired. Get a new code in Web mode.')
   if(!r.ok)throw specific('The iPhone refused this page. Check Web mode and the address.')
@@ -203,7 +280,7 @@ async function makeChannel(server){
     const body=await api.encrypt({name:'AES-GCM',iv,additionalData:utf8('request'+path)},key,data)
     const headers={'X-Mirror-Message':encode64(joinBytes(iv,body))}
     if(pairing)headers['X-Mirror-Public']=encode64(pub)
-    const r=await localFetch(path,headers,path==='/end')
+    const r=await viaPhone(path,headers,path==='/end')
     if(r.status!==200)return r
     const packet=new Uint8Array(await r.arrayBuffer())
     const id=r.headers.get('X-Mirror-Frame')||'0'
@@ -221,11 +298,11 @@ $('check').onclick=async()=>{
   $('feedback').textContent='Checking the hotspot… Allow local access if asked.'
   try{
     await hello()
-    if(turn===generation)$('feedback').textContent='iPhone reached. Enter your four digits.'
+    if(turn===generation)$('feedback').textContent='iPhone reached via '+routeLabel+'. Enter your four digits.'
   }catch(error){
     const reason=await diagnose(error)
     if(turn===generation)$('feedback').textContent=reason
-  }finally{if(turn===generation){busy=false;render()}}
+  }finally{if(turn===generation){closeDirect();busy=false;render()}}
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 function render(){
@@ -400,7 +477,10 @@ function note(text){
 function end(text,release=true){
   const key=session;generation++;session='';view={};rev=0
   const previous=channel;channel=null
-  if(release&&key&&previous)previous('/end',key).catch(()=>{})
+  if(release&&key&&previous){
+    const lastLink=direct
+    previous('/end',key).catch(()=>{}).finally(()=>{if(direct===lastLink)closeDirect()})
+  }else closeDirect()
   clearTimeout(hideTimer);$('stage').hidden=true;$('home').hidden=false
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   $('media').removeAttribute('src');$('media').hidden=true
