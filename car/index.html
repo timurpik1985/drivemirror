@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriveMirror · Pair your iPhone</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://172.20.10.1:8080; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--mint:#73f1d4;--edge:#324359;--muted:#a9bacf}
+body{margin:0;background:radial-gradient(ellipse at 17% 22%,#18344b,transparent 55%),#080e18;color:#f4f8ff;font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{min-height:100vh;width:min(1080px,94vw);margin:auto;padding:22px 0;display:grid;align-items:center;gap:4vw;grid-template-columns:1.15fr 1fr}
+article{padding:0 3vw}header{display:flex;align-items:center;gap:15px;font-weight:680;font-size:23px}
+svg{width:46px;height:46px;flex:none}
+h1{font-size:clamp(37px,4.7vw,63px);line-height:1.05;letter-spacing:-.045em;margin:42px 0 16px}
+p{max-width:33ch;color:var(--muted);margin:8px 0}
+#out{display:flex;gap:9px;margin:26px 0 18px}
+#out b{display:grid;place-items:center;flex:1;max-width:82px;border-radius:16px;height:clamp(63px,9vw,90px);font:600 40px ui-monospace,monospace;border:1px solid var(--edge);background:#101b2b}
+#out b.next{border:2px solid var(--mint)}
+#feedback{font-size:16px;min-height:48px;color:var(--mint)}
+small{color:var(--muted);font-size:14px}
+#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#0c1522aa;border:1px solid #253549;padding:20px;border-radius:28px}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border:1px solid var(--edge);border-radius:17px;background:#182537;min-height:52px;padding:10px 19px;touch-action:manipulation}
+button:hover,button:focus-visible{background:#253954;border-color:var(--mint)}button:active{background:#466780}
+#keys button{font-weight:600;font-size:30px;height:clamp(60px,12vh,94px)}
+#keys button.edit{font-size:17px;background:transparent;color:var(--mint);border-color:transparent;padding-inline:2px}
+button:disabled{opacity:.5}
+#stage{background:#000;position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+#stage.pan{touch-action:none;cursor:ns-resize}#stage.pan button{touch-action:manipulation}
+#picture{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--angle,0deg));pointer-events:none}
+#media{position:absolute;display:block;max-width:none;max-height:none}
+#message{display:grid;position:absolute;inset:0;background:#080e18;color:#f1f7fa;place-items:center;text-align:center;padding:20px 15% 100px}
+nav{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;background:linear-gradient(transparent,#000b 40%);padding:34px 12px max(16px,env(safe-area-inset-bottom));transition:opacity .2s}
+#stage.dim nav:not(:focus-within){pointer-events:none;opacity:0}#stage.dim{cursor:none}
+#leave{color:#ffd3cf}#fit[aria-pressed="true"]{background:var(--mint);color:#08282a}nav button{font-size:16px;font-weight:600}
+@media(max-width:670px){main{grid-template-columns:1fr;padding:14px 4vw;gap:6px}article{padding:0}h1{font-size:32px;margin:16px 0 8px}header{font-size:20px}p{font-size:16px}#keys{padding:9px;gap:8px}#keys button{height:57px}#feedback{min-height:24px}#out{margin:12px 0}nav{gap:5px}nav button{font-size:14px;padding:8px 12px}}
+@media(max-height:490px) and (min-width:671px){main{padding:8px 0}h1{font-size:32px;margin:12px 0}#out{margin:12px 0}#keys{gap:8px;padding:12px}#feedback{min-height:24px}}
+#check{font-size:16px;color:var(--mint);border-color:#385858;background:#112c33;padding-inline:18px;font-weight:650}
+#check:hover{background:#19464a}
+#feedback{max-width:44ch;line-height:1.4;margin:12px 0}
+#out b{font-size:34px}
+#home small{display:block;margin-top:22px}
+#home article{padding:0 2vw}
+#home header{font-size:24px;letter-spacing:-.8px}
+h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
+#keys button:focus-visible,#check:focus-visible{outline:3px solid var(--mint)}
+@media(max-height:550px) and (min-width:671px){#home h1{font-size:30px;margin:7px 0}#home small{margin-top:6px;font-size:12px}#home header{font-size:18px}#home svg{width:32px;height:32px}#feedback{margin:6px 0;min-height:24px}#out{margin:10px 0}#out b{height:54px}#check{min-height:42px}#keys button{height:62px}}
+@media(max-width:670px){#home small{margin:9px 0}#home h1{margin-top:14px}#home p{max-width:100%}#feedback{margin:8px 0}}
+</style>
+<main id="home">
+<article>
+<header><svg aria-hidden="true" viewBox="0 0 56 56"><rect x="10" y="9" width="43" height="32" rx="7" fill="none" stroke="#73f1d4" stroke-width="4"/><rect x="3" y="22" width="17" height="29" rx="4" fill="#142c40" stroke="#73f1d4" stroke-width="4"/><path d="M34 15 24 34l10-5 10 5Z" fill="#fff"/></svg>DriveMirror</header>
+<h1>Pair your iPhone</h1><p>Join your iPhone’s hotspot. In DriveMirror, select <strong>Web</strong> and enter the four digits here.</p>
+<div id="out" aria-label="Pairing code"><b class="next"></b><b></b><b></b><b></b></div>
+<p role="status" id="feedback">Allow local network access if prompted.</p>
+<button id="check">Check connection</button>
+<noscript>Enable JavaScript to use this viewer.</noscript>
+<small>Parked only · Local video · Bluetooth audio</small>
+</article>
+<section id="keys" aria-label="Number pad"></section>
+</main>
+<section id="stage" hidden aria-label="Shared screen">
+<div id="picture"><img id="media" alt="Mirrored iPhone" hidden></div>
+<div id="message" role="status">Connected. Approve screen sharing on your iPhone.</div>
+<nav id="controls"><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
+</section>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+let digits='',busy=false,session='',generation=0,view={},hideTimer=0,blob='',rev=0
+// No cloud API or relay. Never take a destination or a PIN from a link.
+const localEndpoint='http://172.20.10.1:8080'
+const site='https://timurpik1985.github.io'
+const utf8=t=>new TextEncoder().encode(t)
+const decode=x=>new TextDecoder().decode(x)
+const encode64=b=>btoa(String.fromCharCode(...new Uint8Array(b)))
+const bytes64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0))
+function joinBytes(a,b){
+  const out=new Uint8Array(a.byteLength+b.byteLength)
+  out.set(new Uint8Array(a));out.set(new Uint8Array(b),a.byteLength);return out
+}
+const specific=message=>Object.assign(new Error(message),{display:true})
+function available(){
+  if(window.top!==window.self||location.origin!==site||!window.isSecureContext)
+    throw specific('Open the official HTTPS page directly in the browser.')
+  if(!window.crypto?.subtle||!window.AbortController)
+    throw specific('This browser lacks the secure features needed to pair.')
+}
+async function localFetch(path,headers=null,closing=false){
+  available()
+  if(!['/','/pair','/frame','/end'].includes(path))throw Error()
+  const control=new AbortController()
+  const timer=setTimeout(()=>control.abort(),headers?5500:18000)
+  try{
+    return await fetch(localEndpoint+path,{
+      method:headers?'POST':'GET',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',
+      targetAddressSpace:'local',cache:'no-store',mode:'cors',headers:headers||{},
+      signal:control.signal,keepalive:closing
+    })
+  }finally{clearTimeout(timer)}
+}
+async function diagnose(e){
+  if(e?.display)return e.message
+  try{
+    const permission=await navigator.permissions.query({name:'local-network'})
+    if(permission.state==='denied')return 'Local network access denied. Allow it for this site if available.'
+  }catch{}
+  if(e?.name==='AbortError')return 'Timed out. Confirm the car is on this iPhone’s hotspot and Web mode is open.'
+  return 'No local reply. Check Web mode and the hotspot. This browser may block local access.'
+}
+async function hello(){
+  const r=await localFetch('/')
+  if(r.status===409)throw specific('Already paired. Start a new Web session on the iPhone.')
+  if(r.status===410)throw specific('Session expired. Get a new code in Web mode.')
+  if(!r.ok)throw specific('The iPhone refused this page. Check Web mode and the address.')
+  const s=await r.text()
+  if(!/^DM1\.[A-Za-z0-9+/]{87}=$/.test(s))throw specific('Unexpected reply. Use the updated DriveMirror app in Web mode.')
+  const server=bytes64(s.slice(4))
+  if(server.length!==65||server[0]!==4)throw Error()
+  return server
+}
+async function makeChannel(server){
+  const api=crypto.subtle,curve={name:'ECDH',namedCurve:'P-256'}
+  const keys=await api.generateKey(curve,false,['deriveBits'])
+  const pub=new Uint8Array(await api.exportKey('raw',keys.publicKey))
+  const remote=await api.importKey('raw',server,curve,false,[])
+  const shared=await api.deriveBits({name:'ECDH',public:remote},keys.privateKey,256)
+  const secret=await api.importKey('raw',shared,'HKDF',false,['deriveKey'])
+  const key=await api.deriveKey({name:'HKDF',hash:'SHA-256',salt:utf8('DriveMirror v1'),
+    info:joinBytes(server,pub)},secret,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+  let counter=0
+  return async function exchange(path,value,revision=0){
+    const pairing=path==='/pair',n=pairing?0:++counter
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const data=utf8(pairing?value:[value,n,revision].join(':'))
+    const body=await api.encrypt({name:'AES-GCM',iv,additionalData:utf8('request'+path)},key,data)
+    const headers={'X-Mirror-Message':encode64(joinBytes(iv,body))}
+    if(pairing)headers['X-Mirror-Public']=encode64(pub)
+    const r=await localFetch(path,headers,path==='/end')
+    if(r.status!==200)return r
+    const packet=new Uint8Array(await r.arrayBuffer())
+    const id=r.headers.get('X-Mirror-Frame')||'0'
+    const aad=utf8('response'+path+':'+n+':'+id)
+    const clear=await api.decrypt({name:'AES-GCM',iv:packet.slice(0,12),additionalData:aad},key,packet.slice(12))
+    return new Response(clear,{headers:{'X-Mirror-Frame':id,'Content-Type':pairing?'text/plain':'image/jpeg'}})
+  }
+}
+
+let channel=null
+$('check').onclick=async()=>{
+  if(busy||session)return
+  busy=true;digits='';render()
+  const turn=++generation
+  $('feedback').textContent='Checking the hotspot… Allow local access if asked.'
+  try{
+    await hello()
+    if(turn===generation)$('feedback').textContent='iPhone reached. Enter your four digits.'
+  }catch(error){
+    const reason=await diagnose(error)
+    if(turn===generation)$('feedback').textContent=reason
+  }finally{if(turn===generation){busy=false;render()}}
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+function render(){
+  Array.from($('out').children).forEach((b,i)=>{b.textContent=digits[i]?'•':'';b.classList.toggle('next',i===digits.length)})
+  $('check').disabled=busy
+  Array.from($('keys').children).forEach(b=>b.disabled=busy)
+}
+function input(k){
+  if(busy||session)return
+  if(k==='Clear'||k==='Escape')digits=''
+  else if(k==='Delete'||k==='Backspace')digits=digits.slice(0,-1)
+  else if(/^[0-9]$/.test(k))digits+=k
+  else return
+  $('feedback').textContent=digits?'':'Ready to pair'
+  render()
+  if(digits.length===4)pair()
+}
+for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','Delete']){
+  const b=document.createElement('button');b.textContent=key
+  if(key.length>1)b.className='edit'
+  b.onclick=()=>input(key);$('keys').appendChild(b)
+}
+document.addEventListener('keydown',e=>{
+  if(session){wake();return}
+  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat)input(e.key)
+})
+// Work in source coordinates. The stage clips the rotated image after scaling.
+// Never change the transmitted pixels or store the image sampled for the edges.
+function findContent(rgba,n,m){
+  const columns=new Uint16Array(n),rows=new Uint16Array(m)
+  for(let y=0,i=0;y<m;y++)for(let x=0;x<n;x++,i+=4){
+    if(Math.max(rgba[i],rgba[i+1],rgba[i+2])>16){columns[x]++;rows[y]++}
+  }
+  function bounds(lines,span){
+    let a=0,b=lines.length
+    while(a<b&&lines[a]<span*.055)a++
+    while(b>a&&lines[b-1]<span*.055)b--
+    if(a<lines.length*.018)a=0
+    if(b>lines.length*.982)b=lines.length
+    return [a/lines.length,b/lines.length]
+  }
+  const [l,r]=bounds(columns,m),[t,b]=bounds(rows,n)
+  // Dark transitions, isolated highlights and protected frames are ambiguous.
+  if(r-l<.30||b-t<.30||(r-l)*(b-t)<.28)return null
+  return [l,t,r,b]
+}
+function sourceRect(s,el,w,h){
+  const key=w+'x'+h+':'+!!s.relay,now=Date.now()
+  if(s.frameKey!==key){s.frameKey=key;s.sampled=false;s.bounds=[0,0,1,1];s.sampleAt=0;s.candidate=''}
+  if(now>=s.sampleAt && typeof document!=='undefined'){
+    s.sampleAt=now+600
+    try{
+      const n=256
+      if(!s.probe){
+        const c=document.createElement('canvas');c.width=c.height=n
+        s.probe=c.getContext('2d',{willReadFrequently:true})
+      }
+      const ctx=s.probe
+      ctx.drawImage(el,0,0,n,n)
+      const box=findContent(ctx.getImageData(0,0,n,n).data,n,n)
+      ctx.clearRect(0,0,n,n)
+      if(box){
+        const diff=Math.max(...box.map((x,i)=>Math.abs(x-s.bounds[i])))
+        if(!s.sampled||s.candidate===box.join(',')||diff>.15||box.join(',')==='0,0,1,1'){
+          s.bounds=box;s.candidate=''
+        }else if(diff>.012)s.candidate=box.join(',')
+        s.sampled=true
+      }
+    }catch{ s.sampleAt=now+2500 }
+  }
+  const [l,t,r,b]=s.bounds
+  return {x:l*w,y:t*h,w:(r-l)*w,h:(b-t)*h}
+}
+function layoutFrame(W,H,w,h,rect,angle,fill){
+  const swap=angle%180!==0
+  const width=swap?H:W,height=swap?W:H
+  const scale=(fill?Math.max:Math.min)(width/rect.w,height/rect.h)
+  return {width,height,mediaWidth:w*scale,mediaHeight:h*scale,
+    left:width/2-(rect.x+rect.w/2)*scale,top:height/2-(rect.y+rect.h/2)*scale}
+}
+function drawFrame(s,stage,container,media,angle,rect,w,h,force){
+  const W=stage.clientWidth,H=stage.clientHeight
+  if(!W||!H)return
+  const landscape=angle%180!==0?rect.h>rect.w:rect.w>rect.h
+  const upright=angle%360===0 && rect.h>rect.w && W>H
+  const fill=upright?!!s.wideMap:(s.fill??(landscape&&W>=H))
+  const key=[W,H,w,h,rect.x,rect.y,rect.w,rect.h,angle,fill,s.relay,s.focus].join(':')
+  if(!force&&s.layoutKey===key)return
+  s.layoutKey=key;s.angle=angle;s.filling=fill
+  const dim=layoutFrame(W,H,w,h,rect,angle,fill)
+  s.upright=upright
+  s.panRange=0
+  if(upright&&fill){
+    const scale=dim.mediaHeight/h
+    s.scaledHeight=rect.h*scale
+    s.panRange=Math.max(0,s.scaledHeight-H)
+    const scroll=(s.focus??.42)*s.scaledHeight-H/2
+    dim.top=-rect.y*scale-Math.max(0,Math.min(s.panRange,scroll))
+  }
+  if(!s.panRange)s.drag=null
+  stage.classList?.toggle('pan',!!s.panRange)
+  const style=container.style
+  style.width=dim.width+'px';style.height=dim.height+'px'
+  style.setProperty('--angle',angle+'deg')
+  if(media.style)Object.assign(media.style,{position:'absolute',objectFit:'fill',maxWidth:'none',maxHeight:'none',
+     width:dim.mediaWidth+'px',height:dim.mediaHeight+'px',left:dim.left+'px',top:dim.top+'px'})
+  const btn=$('zoom')
+  if(btn){
+    btn.textContent=fill?'Fit':upright?'Wide map':'Fill'
+    btn.title=fill?'Show the complete screen':upright?'Zoom in and drag vertically to reframe':'Fill the screen and crop the edges'
+  }
+}
+function viewAngle(s){
+  if(s.manual!=null)return s.manual
+  // The sender already normalizes the pixels with the frame metadata.
+  // Padding, browser dimensions and phone orientation are independent.
+  return 0
+}
+function changeZoom(s){
+  if(!s)return
+  if(s.upright)s.wideMap=!s.wideMap
+  else s.fill=!s.filling
+  s.drag=null
+}
+function wireMapDrag(stage,getState,redraw,reveal){
+  // Panning adjusts only the crop on this display. No input goes to the phone.
+  stage.onpointerdown=e=>{
+    reveal()
+    const s=getState()
+    if(!s?.panRange||e.target!==stage||e.isPrimary===false||e.button!==0)return
+    s.drag={id:e.pointerId,y:e.clientY,focus:s.focus??.42}
+    stage.setPointerCapture?.(e.pointerId)
+  }
+  stage.onpointermove=e=>{
+    const s=getState()
+    if(!s?.drag||s.drag.id!==e.pointerId||!s.panRange){reveal();return}
+    const focus=s.drag.focus-(e.clientY-s.drag.y)/s.scaledHeight
+    const limit=stage.clientHeight/(2*s.scaledHeight)
+    s.focus=Math.max(limit,Math.min(1-limit,focus))
+    redraw()
+  }
+  stage.onpointerup=stage.onpointercancel=stage.onlostpointercapture=e=>{
+    const s=getState()
+    if(s?.drag?.id===e.pointerId)s.drag=null
+  }
+  stage.onclick=reveal
+}
+function fit(){
+  if(!session||!view.rect||$('stage').hidden)return
+  const stage=$('stage'),{rect,w,h}=view
+  drawFrame(view,stage,$('picture'),$('media'),viewAngle(view),rect,w,h,false)
+  $('fit').setAttribute('aria-pressed',String(view.manual==null))
+}
+function showImage(im){
+  const w=im.naturalWidth,h=im.naturalHeight
+  if(!w||!h)return
+  view.w=w;view.h=h;view.rect=sourceRect(view,im,w,h)
+  fit()
+}
+function turn(change){
+  view.manual=change?((view.angle||0)+change)%360:null
+  view.drag=null;view.fill=null;view.wideMap=false;view.focus=null
+  fit();wake()
+}
+function wake(){
+  clearTimeout(hideTimer);$('stage').classList.remove('dim')
+  if($('message').hidden)hideTimer=setTimeout(()=>$('stage').classList.add('dim'),3500)
+}
+function note(text){
+  $('media').hidden=true;$('message').textContent=text;$('message').hidden=false;wake()
+}
+function end(text,release=true){
+  const key=session;generation++;session='';view={};rev=0
+  const previous=channel;channel=null
+  if(release&&key&&previous)previous('/end',key).catch(()=>{})
+  clearTimeout(hideTimer);$('stage').hidden=true;$('home').hidden=false
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  $('media').removeAttribute('src');$('media').hidden=true
+  if(blob)URL.revokeObjectURL(blob);blob=''
+  busy=false;digits='';render();$('feedback').textContent=text
+}
+async function pair(){
+  busy=true;render();$('feedback').textContent='Connecting…'
+  const code=digits,turn=++generation
+  try{
+    const peer=await hello()
+    if(turn!==generation)return
+    const exchange=await makeChannel(peer)
+    if(turn!==generation)return
+    const r=await exchange('/pair',code)
+    if(turn!==generation)return
+    if(!r.ok){end(r.status===429?'Too many tries. Start a new session on iPhone.':r.status===409?'Already paired. Restart on iPhone.':r.status===410?'Code expired. Get a new one on iPhone.':'Check the code on your iPhone.',false);return}
+    const key=await r.text()
+    if(turn!==generation)return
+    if(!/^[0-9a-f]{64}$/.test(key))throw Error()
+    channel=exchange;session=key;digits='';render();view={};rev=0
+    $('home').hidden=true;$('stage').hidden=false
+    note('Connected. Approve full-screen sharing on your iPhone.');fit();play(turn)
+  }catch(error){
+    const message=await diagnose(error)
+    if(turn===generation)end(message,false)
+  }
+}
+async function play(turn){
+  let last=Date.now(),failures=0
+  while(session&&turn===generation){
+    try{
+      const r=await channel('/frame',session,rev)
+      if(turn!==generation)return
+      if(r.status===403||r.status===410)return end('Session ended. Start again on the iPhone.',false)
+      if(r.status===200){
+        const next=URL.createObjectURL(await r.blob())
+        let keep=false
+        try{
+          const im=new Image();im.src=next;await im.decode()
+          if(turn!==generation)return
+          showImage(im);$('media').src=next;keep=true
+          if(blob)URL.revokeObjectURL(blob);blob=next
+          rev=Number(r.headers.get('X-Mirror-Frame'))||0
+          if(!$('message').hidden){$('message').hidden=true;$('media').hidden=false;wake()}
+          last=Date.now()
+        }finally{if(!keep)URL.revokeObjectURL(next)}
+      }else if(r.status===202){if($('message').hidden)note('Waiting for screen sharing on the iPhone.')}
+      else if(r.status!==204)throw Error()
+      else if(Date.now()-last>6000&&$('message').hidden){note('Waiting for a new picture.');rev=0}
+      failures=0
+      await wait(r.status===202?380:85)
+    }catch{
+      if(turn!==generation)return
+      if(++failures>=6)return end('Disconnected. Check the iPhone and reopen the address.',false)
+      note('Checking the hotspot connection…');rev=0;await wait(600)
+    }
+  }
+}
+wireMapDrag($('stage'),()=>view,fit,wake)
+$('controls').onclick=e=>{if(e.detail)e.target.closest('button')?.blur()}
+$('left').onclick=()=>turn(-90)
+$('right').onclick=()=>turn(90)
+$('fit').onclick=()=>turn(0)
+$('zoom').onclick=()=>{changeZoom(view);fit();wake()}
+$('leave').onclick=()=>end('Disconnected. Prepare a new session on iPhone.')
+$('full').hidden=!document.fullscreenEnabled
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{$('full').hidden=true}}
+document.onfullscreenchange=()=>{fit();$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen'}
+window.addEventListener('resize',fit)
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'))
+try{available()}catch(e){busy=true;render();$('feedback').textContent=e.message}
+window.addEventListener('pagehide',()=>{if(session||busy)end('Start a new session on iPhone.')})
+</script>
+</html>
