@@ -57,8 +57,11 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 #lab button{font-size:16px;font-weight:620;padding:9px 10px;min-height:47px}#lab button[aria-pressed=true],#flip[aria-pressed=true]{background:var(--mint);color:#092633}
 #lab div button{color:var(--mint);background:#112c33;border-color:#385858}#lab div button:hover{border-color:var(--mint)}#lab div button[aria-pressed=true]{color:#092633;background:var(--mint)}
 #back{display:inline-block;color:var(--mint);font-weight:620;text-underline-offset:4px;margin-top:18px}
-#sample{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;transform:rotate(180deg);background:radial-gradient(ellipse,#183d53,#080e18 76%);text-align:center}
+#angle{font-size:15px;font-weight:600;color:#d9e8ef;min-width:130px;text-align:center;text-shadow:0 1px 4px #000}
+#flip,#swap{color:var(--mint);border-color:var(--mint)}
+#sample{container-type:inline-size;position:absolute;display:grid;place-content:center;justify-items:center;transform:rotate(180deg);background:radial-gradient(ellipse,#183d53,#080e18 76%);text-align:center}
 #sample b{font-size:clamp(26px,6vw,74px);letter-spacing:-.05em;line-height:1.1}#sample span{font-size:clamp(45px,13vh,120px);color:var(--mint);line-height:1.15}
+@container (max-width:550px){#sample b{font-size:12cqw}#sample small{font-size:min(14px,5cqw)}}
 #sample small{letter-spacing:.14em;margin-top:12px}#stage.demo nav{opacity:1;pointer-events:auto}#stage.demo{cursor:auto}
 </style>
 <main id="home">
@@ -69,9 +72,9 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 <p role="status" id="feedback">Allow local network access if prompted.</p>
 <button id="check">Check connection</button>
 <div id="detail" hidden></div>
-<a href="?v=3" id="back" hidden>Open the pairing screen →</a>
+<a href="?v=4" id="back" hidden>Open the pairing screen →</a>
 <noscript>Enable JavaScript to use this viewer.</noscript>
-<small>Web 3 · Parked only · Bluetooth audio</small>
+<small>Web 4 · Parked only · Bluetooth audio</small>
 </article>
 <section id="keys" aria-label="Number pad"></section>
 <section id="lab" hidden aria-label="Connection tests">
@@ -79,16 +82,16 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
  <p>These tests stay in this tab. No phone needed.</p>
  <button id="silent">Access allowed, no reply</button>
  <button id="denied">Permission denied</button>
- <button id="preview">Preview upside-down landscape</button>
+ <div><button id="preview">Test landscape</button><button id="tall">Test portrait</button></div>
  <h2>Check your iPhone</h2>
  <p>Join its hotspot and start Web mode. Each button checks one local connection without pairing.</p>
  <div><button id="socket">Direct only</button><button id="http">HTTP only</button></div>
 </section>
 </main>
 <section id="stage" hidden aria-label="Shared screen">
-<div id="picture"><img id="media" alt="Mirrored iPhone" hidden><div id="sample" hidden><span>↑</span><b>This way up</b><small>LANDSCAPE PREVIEW</small></div></div>
+<div id="picture"><img id="media" alt="Mirrored iPhone" hidden><div id="sample" hidden><span>↑</span><b>This way up</b><small id="caption">LANDSCAPE</small></div></div>
 <div id="message" role="status">Connected. Approve screen sharing on your iPhone.</div>
-<nav id="controls"><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="flip" hidden aria-pressed="false">Flip 180°</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
+<nav id="controls"><span id="angle" aria-live="polite"></span><button id="swap" hidden>Show portrait</button><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="flip" title="Flip this orientation (F)" aria-keyshortcuts="F" hidden aria-pressed="false">Flip 180°</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
 </section>
 <script>
 'use strict'
@@ -200,12 +203,13 @@ async function diagnose(e){
   return 'No reply from the iPhone. Check the car’s Wi-Fi name and Web mode. No code was sent.'
 }
 
-// Version 3 tries a single persistent socket only on the phone's Web 3 link.
+// Web 3 and 4 use the same phone protocol and fixed hotspot addresses.
 // A failed initial hello can fall back to HTTP. Never retry a PIN or a frame
 // over a different connection. Either path uses the same encrypted messages.
-const labMode=location.search==='?v=3&test=1'
-const startFlipped=location.search==='?v=3&flip=1'
-const directMode=location.search==='?v=3'||labMode||startFlipped
+const labMode=location.search==='?v=3&test=1'||location.search==='?v=4&test=1'
+const flipBoth=location.search==='?flip=180'
+const startFlipped=flipBoth||location.search==='?v=3&flip=1'
+const directMode=location.search==='?v=3'||location.search==='?v=4'||labMode||startFlipped
 const directURL='ws://172.20.10.1:8765/'
 let direct=null,routeLabel='',directIssue=''
 function closeDirect(){
@@ -323,7 +327,7 @@ async function makeChannel(server){
 }
 
 let channel=null,probe='',previewing=false
-const labButtons=['silent','denied','socket','http','preview']
+const labButtons=['silent','denied','socket','http','preview','tall']
 const simulated=()=>labMode&&(probe==='silent'||probe==='denied')
 async function checkPhone(mode){
   if(busy||session||previewing)return
@@ -352,7 +356,9 @@ if(labMode){
   $('headline').textContent='Test the viewer'
   $('intro').textContent='Choose a simulation or check your iPhone over its hotspot.'
   $('feedback').textContent='Test mode · Pairing is disabled.'
-  for(const id of labButtons)$(id).onclick=()=>id==='preview'?showPreview():checkPhone(id)
+  for(const id of labButtons)$(id).onclick=()=>(id==='preview'||id==='tall')?showPreview(id==='tall'):checkPhone(id)
+}else if(flipBoth){
+  $('feedback').textContent='180° enabled for portrait and landscape. Tap the picture to adjust either one.'
 }else if(startFlipped){
   $('feedback').textContent='Landscape flip enabled. Allow local network access if prompted.'
 }
@@ -379,7 +385,11 @@ for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','Delete']){
   b.onclick=()=>input(key);$('keys').appendChild(b)
 }
 document.addEventListener('keydown',e=>{
-  if(session){wake();return}
+  if(session||previewing){
+    if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat&&(e.key==='f'||e.key==='F'))turn(180)
+    else wake()
+    return
+  }
   if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat)input(e.key)
 })
 // Work in source coordinates. The stage clips the rotated image after scaling.
@@ -440,7 +450,7 @@ function drawFrame(s,stage,container,media,angle,rect,w,h,force){
   const W=stage.clientWidth,H=stage.clientHeight
   if(!W||!H)return
   const landscape=angle%180!==0?rect.h>rect.w:rect.w>rect.h
-  const upright=angle%360===0 && rect.h>rect.w && W>H
+  const upright=angle%180===0 && rect.h>rect.w && W>H
   const fill=upright?!!s.wideMap:(s.fill??(landscape&&W>=H))
   const key=[W,H,w,h,rect.x,rect.y,rect.w,rect.h,angle,fill,s.relay,s.focus].join(':')
   if(!force&&s.layoutKey===key)return
@@ -452,7 +462,9 @@ function drawFrame(s,stage,container,media,angle,rect,w,h,force){
     const scale=dim.mediaHeight/h
     s.scaledHeight=rect.h*scale
     s.panRange=Math.max(0,s.scaledHeight-H)
-    const scroll=(s.focus??.42)*s.scaledHeight-H/2
+    // Focus is measured down from the visible top, even for rotated pixels.
+    const focus=s.focus??.42
+    const scroll=(angle%360===0?focus:1-focus)*s.scaledHeight-H/2
     dim.top=-rect.y*scale-Math.max(0,Math.min(s.panRange,scroll))
   }
   if(!s.panRange)s.drag=null
@@ -468,13 +480,13 @@ function drawFrame(s,stage,container,media,angle,rect,w,h,force){
     btn.title=fill?'Show the complete screen':upright?'Zoom in and drag vertically to reframe':'Fill the screen and crop the edges'
   }
 }
-function viewAngle(s){
-  if(s.manual!=null)return s.manual
-  if(s.flipWide&&s.rect&&s.rect.w>s.rect.h)return 180
-  // The sender already normalizes the pixels with the frame metadata.
-  // Padding, browser dimensions and phone orientation are independent.
-  return 0
+// Use the visible phone frame, independent of browser size or black padding.
+// Keep corrections in this session only. Never infer upside down from shape.
+function frameKind(s){return s.rect&&s.rect.h>s.rect.w?'portrait':'landscape'}
+function sessionView(){
+  return {angles:{portrait:flipBoth?180:0,landscape:startFlipped?180:0}}
 }
+function viewAngle(s){return s.angles?.[frameKind(s)]??0}
 function changeZoom(s){
   if(!s)return
   if(s.upright)s.wideMap=!s.wideMap
@@ -506,11 +518,13 @@ function wireMapDrag(stage,getState,redraw,reveal){
 }
 function fit(){
   if((!session&&!previewing)||!view.rect||$('stage').hidden)return
-  const stage=$('stage'),{rect,w,h}=view
-  drawFrame(view,stage,$('picture'),$('media'),viewAngle(view),rect,w,h,false)
-  $('flip').hidden=rect.w<=rect.h
-  $('flip').setAttribute('aria-pressed',String(!!view.flipWide))
-  $('fit').setAttribute('aria-pressed',String(view.manual==null&&!view.flipWide))
+  const stage=$('stage'),{rect,w,h}=view,angle=viewAngle(view)
+  drawFrame(view,stage,$('picture'),previewing?$('sample'):$('media'),angle,rect,w,h,false)
+  $('flip').hidden=false
+  $('flip').setAttribute('aria-pressed',String(angle>=180))
+  $('fit').setAttribute('aria-pressed',String(angle===0))
+  const label=(frameKind(view)==='portrait'?'Portrait':'Landscape')+' · '+angle+'°'
+  if($('angle').textContent!==label)$('angle').textContent=label
 }
 function showImage(im){
   const w=im.naturalWidth,h=im.naturalHeight
@@ -518,12 +532,16 @@ function showImage(im){
   view.w=w;view.h=h;view.rect=sourceRect(view,im,w,h)
   fit()
 }
-function showPreview(){
-  if(!labMode||busy||session||previewing)return
+function showPreview(tall=false){
+  if(!labMode||busy||session)return
+  if(!previewing)view={angles:{},fill:false}
   previewing=true
-  view={w:1600,h:740,rect:{x:0,y:0,w:1600,h:740}}
+  const w=tall?740:1600,h=tall?1600:740
+  view.w=w;view.h=h;view.rect={x:0,y:0,w,h};view.drag=null
   $('home').hidden=true;$('stage').hidden=false;$('message').hidden=true
   $('stage').classList.add('demo');$('sample').hidden=false
+  $('caption').textContent=tall?'PORTRAIT':'LANDSCAPE'
+  $('swap').hidden=false;$('swap').textContent=tall?'Show landscape':'Show portrait'
   $('leave').textContent='Back to tests';$('zoom').hidden=true
   fit();wake()
 }
@@ -533,16 +551,13 @@ function leavePreview(){
   $('home').hidden=false
   if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
 }
-function flipWide(){
-  if(!view.rect||view.rect.w<=view.rect.h)return
-  view.flipWide=Math.abs(viewAngle(view))!==180
-  view.manual=null;view.drag=null
-  fit();wake()
-}
 function turn(change){
-  view.flipWide=false
-  view.manual=change?((view.angle||0)+change)%360:null
-  view.drag=null;view.fill=null;view.wideMap=false;view.focus=null
+  if(!view.rect)return
+  const kind=frameKind(view)
+  if(!view.angles)view.angles={}
+  view.angles[kind]=change?(viewAngle(view)+change+360)%360:0
+  view.drag=null
+  if(change!==180){view.fill=null;view.wideMap=false;view.focus=null}
   fit();wake()
 }
 function wake(){
@@ -580,7 +595,7 @@ async function pair(){
     const key=await r.text()
     if(turn!==generation)return
     if(!/^[0-9a-f]{64}$/.test(key))throw Error()
-    channel=exchange;session=key;digits='';render();view={flipWide:startFlipped};rev=0
+    channel=exchange;session=key;digits='';render();view=sessionView();rev=0
     $('home').hidden=true;$('stage').hidden=false
     note('Connected. Approve full-screen sharing on your iPhone.');fit();play(turn)
   }catch(error){
@@ -623,7 +638,8 @@ wireMapDrag($('stage'),()=>view,fit,wake)
 $('controls').onclick=e=>{if(e.detail)e.target.closest('button')?.blur()}
 $('left').onclick=()=>turn(-90)
 $('right').onclick=()=>turn(90)
-$('flip').onclick=flipWide
+$('flip').onclick=()=>turn(180)
+$('swap').onclick=()=>{if(previewing)showPreview(frameKind(view)!=='portrait')}
 $('fit').onclick=()=>turn(0)
 $('zoom').onclick=()=>{changeZoom(view);fit();wake()}
 $('leave').onclick=()=>previewing?leavePreview():end('Disconnected. Prepare a new session on iPhone.')
