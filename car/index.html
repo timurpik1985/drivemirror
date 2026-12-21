@@ -74,7 +74,7 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 <div id="detail" hidden></div>
 <a href="?v=4" id="back" hidden>Open the pairing screen →</a>
 <noscript>Enable JavaScript to use this viewer.</noscript>
-<small>Web 4 · Parked only · Bluetooth audio</small>
+<small>Web 4.1 · Parked only · Bluetooth audio</small>
 </article>
 <section id="keys" aria-label="Number pad"></section>
 <section id="lab" hidden aria-label="Connection tests">
@@ -91,7 +91,7 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 <section id="stage" hidden aria-label="Shared screen">
 <div id="picture"><img id="media" alt="Mirrored iPhone" hidden><div id="sample" hidden><span>↑</span><b>This way up</b><small id="caption">LANDSCAPE</small></div></div>
 <div id="message" role="status">Connected. Approve screen sharing on your iPhone.</div>
-<nav id="controls"><span id="angle" aria-live="polite"></span><button id="swap" hidden>Show portrait</button><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="flip" title="Flip this orientation (F)" aria-keyshortcuts="F" hidden aria-pressed="false">Flip 180°</button><button id="fit" aria-pressed="true">Auto</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
+<nav id="controls"><span id="angle" aria-live="polite"></span><button id="swap" hidden>Show portrait</button><button id="left">↶ Rotate left</button><button id="right">↷ Rotate right</button><button id="flip" title="Flip this orientation (F)" aria-keyshortcuts="F" hidden aria-pressed="false">Flip 180°</button><button id="fit" aria-pressed="true">Original 0°</button><button id="zoom">Fit</button><button id="full">Full screen</button><button id="leave">Disconnect</button></nav>
 </section>
 <script>
 'use strict'
@@ -208,8 +208,11 @@ async function diagnose(e){
 // over a different connection. Either path uses the same encrypted messages.
 const labMode=location.search==='?v=3&test=1'||location.search==='?v=4&test=1'
 const flipBoth=location.search==='?flip=180'
-const startFlipped=flipBoth||location.search==='?v=3&flip=1'
-const directMode=location.search==='?v=3'||location.search==='?v=4'||labMode||startFlipped
+// The iPhone opens v=3 and the test panel opens v=4. Both should start
+// with the same correction as the landscape link, including on HTTP fallback.
+const webPair=location.search==='?v=3'||location.search==='?v=4'||location.search==='?v=4.1'
+const startFlipped=webPair||flipBoth||location.search==='?v=3&flip=1'
+const directMode=labMode||startFlipped
 const directURL='ws://172.20.10.1:8765/'
 let direct=null,routeLabel='',directIssue=''
 function closeDirect(){
@@ -360,7 +363,7 @@ if(labMode){
 }else if(flipBoth){
   $('feedback').textContent='180° enabled for portrait and landscape. Tap the picture to adjust either one.'
 }else if(startFlipped){
-  $('feedback').textContent='Landscape flip enabled. Allow local network access if prompted.'
+  $('feedback').textContent='Landscape 180° enabled. Allow local network access if prompted.'
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 function render(){
