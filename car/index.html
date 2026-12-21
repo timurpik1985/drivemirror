@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DriveMirror · Pair your iPhone</title>
+<title>DriveMirror · Connect</title>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src http://172.20.10.1:8080 ws://172.20.10.1:8765; img-src blob: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -10,22 +10,47 @@
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important}
 :root{color-scheme:dark;--mint:#73f1d4;--edge:#324359;--muted:#a9bacf}
-body{margin:0;background:radial-gradient(ellipse at 17% 22%,#18344b,transparent 55%),#080e18;color:#f4f8ff;font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{min-height:100vh;width:min(1080px,94vw);margin:auto;padding:22px 0;display:grid;align-items:center;gap:4vw;grid-template-columns:1.15fr 1fr}
-article{padding:0 3vw}header{display:flex;align-items:center;gap:15px;font-weight:680;font-size:23px}
-svg{width:46px;height:46px;flex:none}
-h1{font-size:clamp(37px,4.7vw,63px);line-height:1.05;letter-spacing:-.045em;margin:42px 0 16px}
+body{margin:0;background:#060c16;color:#f4f8ff;font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#home{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;padding:22px 0;background:linear-gradient(180deg,#050a14 0%,#081421 43%,#060c16 75%)}
+#home article{width:min(84vw,clamp(315px,48vh,416px));margin:auto;position:relative;text-align:center;padding-bottom:clamp(10px,3vh,36px)}
+#scene{width:min(126%,60vh);position:relative;left:50%;transform:translateX(-50%);pointer-events:none;margin:0 0 clamp(30px,6vh,61px);isolation:isolate}
+#scene:before{content:"";position:absolute;bottom:14%;left:50%;transform:translateX(-50%);width:max(110vw,920px);height:62vh;z-index:-2;background:radial-gradient(ellipse 49% 85% at 50% 100%,#5ee5d9ad 0%,#17879677 28%,#13566b42 51%,transparent 93%)}
+.land{display:block;position:absolute;z-index:-1;left:50%;transform:translateX(-50%);top:83%;margin-top:calc(-1 * var(--ridge));width:max(100vw,850px);height:calc(1.5 * var(--ridge));--ridge:clamp(144px,31vh,360px)}
+.car{display:block;width:100%;height:auto;position:relative;filter:drop-shadow(0 10px 16px #02060ba6)}
+#entry{display:block;position:relative;direction:ltr;cursor:text}
+#out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.8vh,16px)}
+#out b{display:grid;width:100%;place-items:center;aspect-ratio:.91;min-height:56px;max-height:112px;border:1px solid #344658;color:var(--mint);background:linear-gradient(160deg,#182738fa,#0d1927fa);border-radius:clamp(15px,2.3vh,22px);box-shadow:inset 0 1px 0 #ffffff0c,0 8px 22px #0002;font:500 clamp(40px,5.8vh,56px)/1 Arial,sans-serif;transition:border-color .15s,box-shadow .15s,background .15s}
+#out b:empty:after{content:"";display:block;width:24%;height:4px;min-width:14px;border-radius:2px;background:#7e95a9}
+#out b.next{border-color:#69decd;box-shadow:inset 0 0 0 1px #68dccb50,0 0 20px #58ead514}
+#out b.next:empty:after{background:#8af4da}
+#entry:focus-within b.next{box-shadow:0 0 0 2px var(--mint),0 0 22px #58ead52e;background:#112d38}
+#pin{position:absolute;z-index:1;inset:0;width:100%;height:100%;margin:0;padding:0;color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent;-webkit-text-security:disc;background:transparent;border:0;outline:0;font-size:22px;cursor:text;direction:ltr}
+#pin::selection{background:transparent;color:transparent}
+#connect{display:flex;align-items:center;justify-content:center;gap:13px;position:relative;margin-top:clamp(18px,3vh,29px);width:100%;height:clamp(58px,8vh,74px);border:0;border-radius:clamp(16px,2.2vh,21px);color:#041d24;background:linear-gradient(105deg,#8af4d4,#51e4d5);font-size:clamp(20px,2.65vh,24px);font-weight:650;letter-spacing:-.04em;box-shadow:inset 0 1px 0 #fff5,0 10px 36px #28d7bd1f;transition:filter .15s,transform .15s}
+#connect svg{height:1.09em;width:1.09em;flex:0 0 auto;transition:transform .15s}
+#connect:focus-visible{outline:3px solid white;outline-offset:5px}
+#connect:enabled:active{transform:scale(.98)}
+#connect:disabled{opacity:.76;cursor:wait}
+#connect:disabled svg{display:none}
+#feedback{font-size:16px;line-height:1.45;margin:18px auto 0;position:relative;color:#ffdbab;max-width:44ch}
+#feedback:empty{display:none}
+#home:not(.testing) #detail{display:none}
+#detail,small{color:var(--muted);font-size:14px}
+@media(hover:hover){#connect:enabled:hover{filter:brightness(1.07)}#connect:enabled:hover svg{transform:translateX(4px)}}
+@media(max-height:510px){#home{padding:12px 0}#scene{width:min(100%,49vh);margin-bottom:21px}#home article{padding-bottom:0}#out b{max-height:70px;aspect-ratio:auto;height:15vh}#connect{height:53px;margin-top:15px}#feedback{margin-top:12px;font-size:14px}}
+@media(max-height:340px){#scene{display:none}}
+@media(prefers-reduced-motion:reduce){#connect,#connect svg,#out b{transition:none}}
+#home.testing{width:min(1080px,94vw);margin:auto;gap:4vw;grid-template-columns:1.15fr 1fr;background:transparent}
+#home.testing article{width:100%;text-align:left;min-width:0;padding:0 2vw}
+#home.testing header{display:flex;align-items:center;gap:14px;font-weight:680;font-size:23px;letter-spacing:-.04em}
+header svg{width:46px;height:46px;flex:none}h1{font-size:clamp(34px,4.7vw,59px);line-height:1.05;letter-spacing:-.045em;margin:28px 0 12px}
 p{max-width:33ch;color:var(--muted);margin:8px 0}
-#out{display:flex;gap:9px;margin:26px 0 18px}
-#out b{display:grid;place-items:center;flex:1;max-width:82px;border-radius:16px;height:clamp(63px,9vw,90px);font:600 40px ui-monospace,monospace;border:1px solid var(--edge);background:#101b2b}
-#out b.next{border:2px solid var(--mint)}
-#feedback{font-size:16px;min-height:48px;color:var(--mint)}
-small{color:var(--muted);font-size:14px}
-#keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;background:#0c1522aa;border:1px solid #253549;padding:20px;border-radius:28px}
+#home.testing #feedback{margin:12px 0;color:var(--mint);min-height:48px}
+#home.testing #feedback[data-error=yes]{color:#ffcf8a}
+#home small{display:block;margin-top:15px}
+@media(max-width:670px){#home.testing{grid-template-columns:1fr;padding:14px 4vw;gap:12px}h1{font-size:32px;margin:16px 0 8px}p{font-size:16px}nav{gap:5px}nav button{font-size:14px;padding:8px 12px}}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border:1px solid var(--edge);border-radius:17px;background:#182537;min-height:52px;padding:10px 19px;touch-action:manipulation}
 button:hover,button:focus-visible{background:#253954;border-color:var(--mint)}button:active{background:#466780}
-#keys button{font-weight:600;font-size:30px;height:clamp(60px,12vh,94px)}
-#keys button.edit{font-size:17px;background:transparent;color:var(--mint);border-color:transparent;padding-inline:2px}
 button:disabled{opacity:.5}
 #stage{background:#000;position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 #stage.pan{touch-action:none;cursor:ns-resize}#stage.pan button{touch-action:manipulation}
@@ -35,22 +60,6 @@ button:disabled{opacity:.5}
 nav{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;background:linear-gradient(transparent,#000b 40%);padding:34px 12px max(16px,env(safe-area-inset-bottom));transition:opacity .2s}
 #stage.dim nav:not(:focus-within){pointer-events:none;opacity:0}#stage.dim{cursor:none}
 #leave{color:#ffd3cf}#fit[aria-pressed="true"]{background:var(--mint);color:#08282a}nav button{font-size:16px;font-weight:600}
-@media(max-width:670px){main{grid-template-columns:1fr;padding:14px 4vw;gap:6px}article{padding:0}h1{font-size:32px;margin:16px 0 8px}header{font-size:20px}p{font-size:16px}#keys{padding:9px;gap:8px}#keys button{height:57px}#feedback{min-height:24px}#out{margin:12px 0}nav{gap:5px}nav button{font-size:14px;padding:8px 12px}}
-@media(max-height:490px) and (min-width:671px){main{padding:8px 0}h1{font-size:32px;margin:12px 0}#out{margin:12px 0}#keys{gap:8px;padding:12px}#feedback{min-height:24px}}
-#check{font-size:16px;color:var(--mint);border-color:#385858;background:#112c33;padding-inline:18px;font-weight:650}
-#check:hover{background:#19464a}
-#feedback{max-width:44ch;line-height:1.4;margin:12px 0}
-#out b{font-size:34px}
-#home small{display:block;margin-top:15px}
-#detail{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.45}
-#feedback[data-error="yes"]{color:#ffcf8a}
-#home article{min-width:0}
-#home article{padding:0 2vw}
-#home header{font-size:24px;letter-spacing:-.8px}
-h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
-#keys button:focus-visible,#check:focus-visible{outline:3px solid var(--mint)}
-@media(max-height:550px) and (min-width:671px){#home h1{font-size:30px;margin:7px 0}#home small{margin-top:6px;font-size:12px}#home header{font-size:18px}#home svg{width:32px;height:32px}#feedback{margin:6px 0;min-height:24px}#out{margin:10px 0}#out b{height:54px}#check{min-height:42px}#keys button{height:62px}}
-@media(max-width:670px){#home small{margin:9px 0}#home h1{margin-top:14px}#home p{max-width:100%}#feedback{margin:8px 0}}
 #lab{padding:clamp(16px,3vw,30px);background:#0b1726cc;border:1px solid var(--edge);border-radius:26px;display:grid;gap:10px}
 #lab h2{margin:0;font-size:21px;letter-spacing:-.5px}#lab h2:nth-of-type(2){margin-top:12px;border-top:1px solid var(--edge);padding-top:19px}
 #lab p{margin:0 0 4px;max-width:none;font-size:16px}#lab div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -64,19 +73,80 @@ h1{font-size:clamp(34px,4.7vw,59px);margin:28px 0 12px;letter-spacing:-.04em}
 @container (max-width:550px){#sample b{font-size:12cqw}#sample small{font-size:min(14px,5cqw)}}
 #sample small{letter-spacing:.14em;margin-top:12px}#stage.demo nav{opacity:1;pointer-events:auto}#stage.demo{cursor:auto}
 </style>
-<main id="home">
+<main id="home" aria-label="DriveMirror">
 <article>
+<div id="testing" hidden>
 <header><svg aria-hidden="true" viewBox="0 0 56 56"><rect x="10" y="9" width="43" height="32" rx="7" fill="none" stroke="#73f1d4" stroke-width="4"/><rect x="3" y="22" width="17" height="29" rx="4" fill="#142c40" stroke="#73f1d4" stroke-width="4"/><path d="M34 15 24 34l10-5 10 5Z" fill="#fff"/></svg>DriveMirror</header>
-<h1 id="headline">Pair your iPhone</h1><p id="intro">Join your iPhone’s hotspot. In DriveMirror, select <strong>Web</strong> and enter the four digits here.</p>
-<div id="out" aria-label="Pairing code"><b class="next"></b><b></b><b></b><b></b></div>
-<p role="status" id="feedback">Allow local network access if prompted.</p>
-<button id="check">Check connection</button>
+<h1 id="headline"></h1><p id="intro"></p>
+</div>
+<div id="pairbox">
+<div id="scene" aria-hidden="true"><svg class="land" viewBox="0 0 1600 440" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+ <linearGradient id="far" x2="0" y2="1"><stop stop-color="#24526a"/><stop offset="1" stop-color="#174057"/></linearGradient>
+ <linearGradient id="near" x2="0" y2="1"><stop stop-color="#0b1d31"/><stop offset="1" stop-color="#0b2537"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#0c202e"/><stop offset=".22" stop-color="#091723"/><stop offset="1" stop-color="#060c16" stop-opacity="0"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#214252" stop-opacity="0"/><stop offset=".4" stop-color="#70dbda"/><stop offset=".5" stop-color="#d0fffe"/><stop offset=".6" stop-color="#70dbda"/><stop offset="1" stop-color="#214252" stop-opacity="0"/></linearGradient>
+ <linearGradient id="lanes" x2="0" y2="1"><stop stop-color="#7cede0" stop-opacity=".28"/><stop offset=".68" stop-color="#2da6b6" stop-opacity=".06"/><stop offset="1" stop-color="#2da6b6" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#far)" opacity=".6" d="M0 155 65 174 125 161 225 198 294 185 378 215 412 210 484 231 555 226 641 255 855 263 966 246 1054 228 1099 231 1192 194 1225 201 1296 174 1367 192 1458 155 1540 169 1600 142V294H0Z"/>
+<path fill="#123047" opacity=".78" d="M0 128 46 146 73 151 158 189 202 184 295 219 360 224 398 238 432 234 505 251 569 254 669 274 929 269 1002 251 1034 251 1111 231 1137 235 1213 210 1254 217 1342 196 1374 200 1459 172 1496 177 1600 133V294H0Z"/>
+<path fill="url(#near)" d="M0 183 52 189 118 215 162 210 218 223 237 236 289 238 407 259 470 261 564 275 758 288 997 280 1097 264 1172 254 1227 251 1300 231 1379 222 1442 202 1503 205 1600 175V294H0Z"/>
+<path fill="#091523" d="M0 221 57 230 110 248 179 250 237 265 328 265 424 277 467 275 550 286 800 291 1068 283 1127 278 1212 275 1290 263 1330 266 1392 253 1462 244 1546 218 1600 211V295H0Z"/>
+<path fill="url(#road)" d="M0 293H1600V440H0z"/>
+<path stroke="url(#edge)" opacity=".52" d="M0 293H1600"/>
+<path fill="url(#lanes)" d="M668 293h8L235 440h-42zM932 293h-8l441 147h42z M600 293H595L0 366v4zM1000 293h5l595 73v4z"/>
+</svg><svg class="car" viewBox="0 0 720 264" aria-hidden="true" fill="none">
+<defs>
+<linearGradient id="metal" x2=".05" y2="1"><stop stop-color="#b0dbe4"/><stop offset=".034" stop-color="#40586e"/><stop offset=".23" stop-color="#1d364e"/><stop offset=".34" stop-color="#5d7990"/><stop offset=".43" stop-color="#22384c"/><stop offset=".58" stop-color="#122235"/><stop offset=".75" stop-color="#071323"/><stop offset="1" stop-color="#030710"/></linearGradient>
+<linearGradient id="glass" x2=".15" y2="1"><stop stop-color="#13283b"/><stop offset=".28" stop-color="#1b3549"/><stop offset=".64" stop-color="#101e31"/><stop offset="1" stop-color="#050b15"/></linearGradient>
+<linearGradient id="hood" x2="0" y2="1"><stop stop-color="#263d53"/><stop offset=".27" stop-color="#1e3248"/><stop offset="1" stop-color="#0c1729"/></linearGradient>
+<linearGradient id="rim"><stop stop-color="#49afc4"/><stop offset=".22" stop-color="#375e78"/><stop offset="1" stop-color="#172a40" stop-opacity="0"/></linearGradient>
+<linearGradient id="lamp"><stop stop-color="#8ae9ff"/><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#97ffff"/></linearGradient>
+<radialGradient id="reflection"><stop stop-color="#49daca" stop-opacity=".58"/><stop offset="1" stop-color="#207eab" stop-opacity="0"/></radialGradient>
+<radialGradient id="glint"><stop stop-color="#dafdff"/><stop offset=".35" stop-color="#75f9ff" stop-opacity=".64"/><stop offset="1" stop-color="#50ddff" stop-opacity="0"/></radialGradient>
+<filter id="glow" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="8"/></filter>
+<path id="strip" d="M118 122Q159 124 210 137L249 149 206 143Q158 137 131 137L122 131Z"/>
+<g id="carhalf">
+ <path fill="#03080e" d="M99 156H165L157 234Q157 241 150 241H110Q100 241 100 233Z"/>
+ <path fill="#0c1927" stroke="#45617a" stroke-width="1.5" d="M177 97 139 94Q120 94 116 84L111 74Q110 68 117 68H142Q155 68 157 80L159 86 180 88Z"/>
+ <path fill="#82b7c7" d="M112 74Q110 66 142 68Q154 68 156 77Q152 71 140 71H118Z"/>
+ <path fill="url(#metal)" d="M361 8Q233 8 212 23Q201 30 158 91L123 104Q104 114 103 142L96 170 101 209 115 220 172 225H361Z"/>
+ <path fill="#050c14" d="M361 14Q242 14 218 25L170 94Q257 88 361 87Z"/>
+ <path fill="url(#glass)" d="M361 17Q245 16 221 27L178 89Q274 83 361 84Z"/>
+ <path fill="#86d5eb" opacity=".09" d="M176 89 221 27Q243 17 311 17L224 86Z"/>
+ <path stroke="#caeff5" stroke-width="1.8" d="M360 8Q235 8 212 23Q201 30 158 91"/>
+ <path fill="url(#hood)" d="M158 96Q241 90 361 90V153L257 150Q199 136 158 96Z"/>
+ <path fill="#d4fbff" fill-opacity=".17" d="M144 100 175 93 242 139 232 135Z"/>
+ <path fill="url(#rim)" d="M105 125Q109 105 159 94L232 137 202 129Q121 106 105 125Z"/>
+ <path stroke="#8fdddf" stroke-width="1.5" d="M106 123Q111 107 158 91"/>
+ <path fill="#030a15" d="M110 115Q199 124 259 153L148 146Q123 144 110 115Z"/>
+ <path fill="#07121f" d="M110 152 161 168 207 198 169 211 126 205 108 188Z"/>
+ <path fill="#010610" d="M117 156 147 166 169 199 133 199 121 191Z"/>
+ <path stroke="#1b5263" stroke-width="2.3" d="M119 158 132 192 168 201"/>
+ <path fill="#020812" d="M361 183 251 185Q235 186 217 196L178 215H361Z"/>
+ <path stroke="#355167" stroke-width="1.8" d="M115 206 172 216 225 194Q236 189 259 188L360 187"/>
+ <path stroke="#267586" stroke-width="1.3" d="M102 211Q132 225 226 224H360"/>
+ <use href="#strip" fill="#59eaff" filter="url(#glow)"/>
+ <use href="#strip" fill="url(#lamp)"/>
+ <path d="M121 126 169 131 226 142" stroke="white" stroke-width="3.5"/>
+ <ellipse cx="145" cy="131" rx="138" ry="3" fill="url(#glint)"/>
+ <ellipse cx="146" cy="131" rx="45" ry="16" fill="url(#glint)"/>
+</g></defs>
+<ellipse fill="url(#reflection)" cx="360" cy="228" rx="355" ry="35"/>
+<ellipse fill="#01050c" cx="360" cy="227" rx="259" ry="10"/>
+<use href="#carhalf"/><use href="#carhalf" transform="translate(720 0) scale(-1 1)"/>
+<path d="M252 151Q360 159 468 151" stroke="#5d91a3" stroke-opacity=".47" stroke-width="1.5"/>
+<path d="M209 221H511" stroke="#2b434e" stroke-width="1.3"/>
+</svg></div>
+<label id="entry" for="pin"><span id="out" aria-hidden="true"><b class="next"></b><b></b><b></b><b></b></span>
+<input id="pin" type="text" aria-label="Four-digit DriveMirror code" dir="ltr" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+<button type="button" id="connect"><span id="action">Connect</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+</div>
+<p role="status" aria-live="polite" id="feedback"></p>
 <div id="detail" hidden></div>
-<a href="?v=4" id="back" hidden>Open the pairing screen →</a>
+<a href="?v=5" id="back" hidden>Open the pairing screen →</a>
 <noscript>Enable JavaScript to use this viewer.</noscript>
-<small>Web 4.1 · Parked only · Bluetooth audio</small>
 </article>
-<section id="keys" aria-label="Number pad"></section>
 <section id="lab" hidden aria-label="Connection tests">
  <h2>Simulate a restriction</h2>
  <p>These tests stay in this tab. No phone needed.</p>
@@ -210,7 +280,7 @@ const labMode=location.search==='?v=3&test=1'||location.search==='?v=4&test=1'
 const flipBoth=location.search==='?flip=180'
 // The iPhone opens v=3 and the test panel opens v=4. Both should start
 // with the same correction as the landscape link, including on HTTP fallback.
-const webPair=location.search==='?v=3'||location.search==='?v=4'||location.search==='?v=4.1'
+const webPair=location.search==='?v=5'||location.search==='?v=3'||location.search==='?v=4'||location.search==='?v=4.1'
 const startFlipped=webPair||flipBoth||location.search==='?v=3&flip=1'
 const directMode=labMode||startFlipped
 const directURL='ws://172.20.10.1:8765/'
@@ -351,41 +421,53 @@ async function checkPhone(mode){
     if(turn===generation)$('feedback').textContent=reason
   }finally{if(turn===generation){closeDirect();busy=false;render()}}
 }
-$('check').onclick=()=>checkPhone('')
+const pin=$('pin')
+let autoConnect
 if(labMode){
   document.title='DriveMirror · Connection tests'
-  for(const id of ['keys','out','check'])$(id).hidden=true
-  $('lab').hidden=false;$('back').hidden=false
+  $('home').classList.add('testing')
+  $('pairbox').hidden=true;pin.disabled=true;$('connect').disabled=true
+  $('testing').hidden=false;$('lab').hidden=false;$('back').hidden=false
   $('headline').textContent='Test the viewer'
   $('intro').textContent='Choose a simulation or check your iPhone over its hotspot.'
   $('feedback').textContent='Test mode · Pairing is disabled.'
   for(const id of labButtons)$(id).onclick=()=>(id==='preview'||id==='tall')?showPreview(id==='tall'):checkPhone(id)
-}else if(flipBoth){
-  $('feedback').textContent='180° enabled for portrait and landscape. Tap the picture to adjust either one.'
-}else if(startFlipped){
-  $('feedback').textContent='Landscape 180° enabled. Allow local network access if prompted.'
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms))
 function render(){
   Array.from($('out').children).forEach((b,i)=>{b.textContent=digits[i]?'•':'';b.classList.toggle('next',i===digits.length)})
-  $('check').disabled=busy
+  if(pin.value!==digits)pin.value=digits
+  pin.disabled=busy||labMode||!!session
+  $('connect').disabled=pin.disabled
+  $('action').textContent=busy&&!session?'Connecting…':'Connect'
   if(labMode)for(const id of labButtons)$(id).disabled=busy
-  Array.from($('keys').children).forEach(b=>b.disabled=busy)
 }
-function input(k){
-  if(labMode||busy||session)return
-  if(k==='Clear'||k==='Escape')digits=''
-  else if(k==='Delete'||k==='Backspace')digits=digits.slice(0,-1)
-  else if(/^[0-9]$/.test(k))digits+=k
-  else return
-  detail();$('feedback').textContent=digits?'':'Ready to pair'
-  render()
-  if(digits.length===4)pair()
+function focusCode(){
+  if(pin.disabled)return
+  pin.focus?.()
+  pin.setSelectionRange?.(digits.length,digits.length)
 }
-for(const key of ['1','2','3','4','5','6','7','8','9','Clear','0','Delete']){
-  const b=document.createElement('button');b.textContent=key
-  if(key.length>1)b.className='edit'
-  b.onclick=()=>input(key);$('keys').appendChild(b)
+function connect(){
+  clearTimeout(autoConnect)
+  if(labMode||busy||session||previewing)return
+  if(digits.length!==4){focusCode();return}
+  return pair()
+}
+function updateCode(value){
+  if(labMode||busy||session||previewing)return
+  clearTimeout(autoConnect)
+  digits=value.replace(/[^0-9]/g,'').slice(0,4)
+  detail();$('feedback').textContent='';render()
+  if(digits.length===4)autoConnect=setTimeout(connect,400)
+}
+$('connect').onclick=connect
+pin.oninput=()=>updateCode(pin.value)
+pin.onclick=()=>pin.setSelectionRange?.(digits.length,digits.length)
+pin.onpaste=e=>{
+  if(!e.clipboardData)return
+  e.preventDefault()
+  const pasted=e.clipboardData.getData('text').replace(/[^0-9]/g,'')
+  if(pasted.length===4)updateCode(pasted)
 }
 document.addEventListener('keydown',e=>{
   if(session||previewing){
@@ -393,7 +475,15 @@ document.addEventListener('keydown',e=>{
     else wake()
     return
   }
-  if(!e.altKey&&!e.metaKey&&!e.ctrlKey&&!e.repeat)input(e.key)
+  if(labMode||busy||e.altKey||e.metaKey||e.ctrlKey||e.repeat)return
+  if(e.key==='Enter'){e.preventDefault?.();connect();return}
+  if(e.key==='Escape'){e.preventDefault?.();updateCode('');return}
+  // Native input events handle the on-screen keyboard and focused text editing.
+  if(e.target===pin)return
+  if(/^[0-9]$/.test(e.key)||e.key==='Backspace'||e.key==='Delete'){
+    e.preventDefault?.()
+    updateCode(e.key.length===1?digits+e.key:digits.slice(0,-1));focusCode()
+  }
 })
 // Work in source coordinates. The stage clips the rotated image after scaling.
 // Never change the transmitted pixels or store the image sampled for the edges.
@@ -571,6 +661,7 @@ function note(text){
   $('media').hidden=true;$('message').textContent=text;$('message').hidden=false;wake()
 }
 function end(text,release=true){
+  clearTimeout(autoConnect)
   const key=session;generation++;session='';view={};rev=0
   const previous=channel;channel=null
   if(release&&key&&previous){
@@ -584,8 +675,8 @@ function end(text,release=true){
   busy=false;digits='';render();$('feedback').textContent=text
 }
 async function pair(){
-  if(labMode)return
-  detail();busy=true;render();$('feedback').textContent='Connecting…'
+  if(labMode||busy||session||!/^\d{4}$/.test(digits))return
+  detail();busy=true;render();$('feedback').textContent=''
   const code=digits,turn=++generation
   try{
     const peer=await hello()
@@ -652,6 +743,10 @@ document.onfullscreenchange=()=>{fit();$('full').textContent=document.fullscreen
 window.addEventListener('resize',fit)
 if(window.ResizeObserver)new ResizeObserver(fit).observe($('stage'))
 try{available()}catch(e){busy=true;render();$('feedback').textContent=e.message}
-window.addEventListener('pagehide',()=>{if(session||busy)end('Start a new session on iPhone.')})
+window.addEventListener('pagehide',()=>{
+  clearTimeout(autoConnect)
+  if(session||busy)end('Start a new session on iPhone.')
+  else if(!labMode){digits='';render()}
+})
 </script>
 </html>
