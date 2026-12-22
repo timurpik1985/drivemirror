@@ -34,7 +34,10 @@ body{margin:0;background:#060c16;color:#f4f8ff;font:18px/1.5 -apple-system,Blink
 #connect:disabled svg{display:none}
 #feedback{font-size:16px;line-height:1.45;margin:18px auto 0;position:relative;color:#ffdbab;max-width:44ch}
 #feedback:empty{display:none}
-#home:not(.testing) #detail{display:none}
+#home:not(.testing) #detail{margin:8px auto 0;line-height:1.45;max-width:40ch}
+#recheck{position:relative;cursor:pointer;margin-top:12px;padding:12px 24px;min-height:48px;color:var(--mint);background:#102c35;border:1px solid #2a696a;border-radius:15px;font-size:17px;font-weight:600}
+#recheck:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-height:650px){#home:has(#recheck:not([hidden])) #scene{display:none}}
 #detail,small{color:var(--muted);font-size:14px}
 @media(hover:hover){#connect:enabled:hover{filter:brightness(1.07)}#connect:enabled:hover svg{transform:translateX(4px)}}
 @media(max-height:510px){#home{padding:12px 0}#scene{width:min(100%,49vh);margin-bottom:21px}#home article{padding-bottom:0}#out b{max-height:70px;aspect-ratio:auto;height:15vh}#connect{height:53px;margin-top:15px}#feedback{margin-top:12px;font-size:14px}}
@@ -144,6 +147,7 @@ nav{position:absolute;inset:auto 0 0 0;display:flex;flex-wrap:wrap;justify-conte
 </div>
 <p role="status" aria-live="polite" id="feedback"></p>
 <div id="detail" hidden></div>
+<button id="recheck" type="button" hidden>Check hotspot</button>
 <a href="?v=5" id="back" hidden>Open the pairing screen →</a>
 <noscript>Enable JavaScript to use this viewer.</noscript>
 </article>
@@ -200,6 +204,7 @@ async function permissionState(){
   return 'unknown'
 }
 function detail(text=''){
+  $('recheck').hidden=true
   $('detail').hidden=!text
   $('detail').textContent=text
   $('feedback').setAttribute('data-error',text?'yes':'no')
@@ -212,7 +217,7 @@ function transportInfo(stage,access,elapsed){
 async function localFetch(path,headers=null,closing=false){
   available()
   if(!['/','/pair','/frame','/end'].includes(path))throw Error()
-  const started=Date.now()
+  const started=Date.now(),attempt=generation
   const init={method:headers?'POST':'GET',credentials:'omit',referrerPolicy:'no-referrer',
     redirect:'error',cache:'no-store',mode:'cors',headers:headers||{},keepalive:closing}
   const request=async(literal,limit)=>{
@@ -238,7 +243,7 @@ async function localFetch(path,headers=null,closing=false){
     if(closing||path==='/frame')throw first
     const access=await permissionState()
     let e=first
-    if(path==='/'&&!literalOnly&&!policyBlocked&&access==='granted'&&first.name==='TypeError'){
+    if(attempt===generation&&path==='/'&&!literalOnly&&!policyBlocked&&access==='granted'&&first.name==='TypeError'){
       try{
         const reply=await request(true,5000)
         literalOnly=true
@@ -265,22 +270,22 @@ async function diagnose(e){
     transportInfo('Pair request',access,elapsed)
     return 'The phone replied, but pairing did not finish. Check the iPhone status.'
   }
-  transportInfo('Phone check',access,elapsed)
+  transportInfo(labMode?'Phone check':(e.name==='AbortError'?'HTTP timeout':'HTTP unavailable'),access,elapsed)
+  if(!labMode)$('recheck').hidden=false
   if(labMode && probe==='http')return 'No HTTP reply on port 8080. Direct was not tested.'
-  if(directIssue && access==='granted')return 'Neither direct nor HTTP reached the iPhone. Check the iPhone self-check and the Tesla Wi-Fi name. No code was sent.'
+  if(directIssue && access==='granted')return labMode?'Neither direct nor HTTP replied. No code was sent.':'No reply. Keep DriveMirror open and reconnect the Tesla to your hotspot. No code was sent.'
   if(e.name==='AbortError')return 'Timed out before pairing. Check the iPhone hotspot name and Web mode.'
   if(access==='granted')return 'Access allowed, but no reply from the iPhone. Check the Wi-Fi name on the car. No code was sent.'
   return 'No reply from the iPhone. Check the car’s Wi-Fi name and Web mode. No code was sent.'
 }
 
-// Web 3 and 4 use the same phone protocol and fixed hotspot addresses.
+// Versioned viewers use the same phone protocol and fixed hotspot addresses.
 // A failed initial hello can fall back to HTTP. Never retry a PIN or a frame
 // over a different connection. Either path uses the same encrypted messages.
-const labMode=location.search==='?v=3&test=1'||location.search==='?v=4&test=1'
+const labMode=location.search==='?v=6&test=1'||location.search==='?v=3&test=1'||location.search==='?v=4&test=1'
 const flipBoth=location.search==='?flip=180'
-// The iPhone opens v=3 and the test panel opens v=4. Both should start
-// with the same correction as the landscape link, including on HTTP fallback.
-const webPair=location.search==='?v=5'||location.search==='?v=3'||location.search==='?v=4'||location.search==='?v=4.1'
+// Preserve the landscape correction on both transports and older bookmarks.
+const webPair=location.search==='?v=6'||location.search==='?v=5'||location.search==='?v=3'||location.search==='?v=4'||location.search==='?v=4.1'
 const startFlipped=webPair||flipBoth||location.search==='?v=3&flip=1'
 const directMode=labMode||startFlipped
 const directURL='ws://172.20.10.1:8765/'
@@ -333,6 +338,7 @@ async function viaPhone(path,headers,closing){
   available()
   if(labMode && (path!=='/'||headers||!probe))throw specific('Pairing is disabled in test mode.')
   if(path==='/'){
+    const attempt=generation
     closeDirect();routeLabel='';directIssue=''
     if(directMode && probe!=='http' && typeof WebSocket==='function'){
       const then=Date.now()
@@ -342,8 +348,9 @@ async function viaPhone(path,headers,closing){
         if(direct!==conn)throw specific('This check ended.')
         routeLabel='Direct';return r
       }catch(error){
+        if(attempt!==generation)throw specific('This check ended.')
         closeDirect()
-        directIssue='Direct '+(error.name==='SecurityError'?'blocked':'unavailable')+' '+(Date.now()-then)+' ms'
+        directIssue='Direct '+(error.name==='SecurityError'?'blocked':Date.now()-then>=5400?'timeout':'unavailable')+' '+(Date.now()-then)+' ms'
       }
     }else if(directMode&&probe!=='http')directIssue='Direct unsupported'
     if(labMode&&probe==='socket'){
@@ -453,21 +460,26 @@ function connect(){
   if(digits.length!==4){focusCode();return}
   return pair()
 }
-function updateCode(value){
+function updateCode(value,immediate=false){
   if(labMode||busy||session||previewing)return
   clearTimeout(autoConnect)
   digits=value.replace(/[^0-9]/g,'').slice(0,4)
   detail();$('feedback').textContent='';render()
-  if(digits.length===4)autoConnect=setTimeout(connect,400)
+  if(digits.length===4){
+    // Keep a trusted keyboard or touch action on the first local request.
+    if(immediate)return connect()
+    autoConnect=setTimeout(connect,400)
+  }
 }
 $('connect').onclick=connect
-pin.oninput=()=>updateCode(pin.value)
+$('recheck').onclick=()=>labMode?undefined:checkPhone('')
+pin.oninput=e=>updateCode(pin.value,!!e?.isTrusted&&!e.isComposing)
 pin.onclick=()=>pin.setSelectionRange?.(digits.length,digits.length)
 pin.onpaste=e=>{
   if(!e.clipboardData)return
   e.preventDefault()
   const pasted=e.clipboardData.getData('text').replace(/[^0-9]/g,'')
-  if(pasted.length===4)updateCode(pasted)
+  if(pasted.length===4)updateCode(pasted,!!e.isTrusted)
 }
 document.addEventListener('keydown',e=>{
   if(session||previewing){
@@ -482,7 +494,7 @@ document.addEventListener('keydown',e=>{
   if(e.target===pin)return
   if(/^[0-9]$/.test(e.key)||e.key==='Backspace'||e.key==='Delete'){
     e.preventDefault?.()
-    updateCode(e.key.length===1?digits+e.key:digits.slice(0,-1));focusCode()
+    updateCode(e.key.length===1?digits+e.key:digits.slice(0,-1),!!e.isTrusted);focusCode()
   }
 })
 // Work in source coordinates. The stage clips the rotated image after scaling.
@@ -674,12 +686,25 @@ function end(text,release=true){
   if(blob)URL.revokeObjectURL(blob);blob=''
   busy=false;digits='';render();$('feedback').textContent=text
 }
+// Only retry the public greeting. Never resubmit a code, a frame or a session key.
+async function greetForPair(turn){
+  const start=Date.now()
+  try{return await hello()}
+  catch(err){
+    if(turn!==generation||!webPair||policyBlocked||err?.local?.path!=='/'||
+       err.local.access!=='granted'||!['TypeError','AbortError'].includes(err.name)||Date.now()-start>12500)throw err
+    $('feedback').textContent='Waiting for the iPhone… Retrying the hotspot once.'
+    await wait(1500)
+    if(turn!==generation||policyBlocked||document.hidden)throw err
+    return hello()
+  }
+}
 async function pair(){
   if(labMode||busy||session||!/^\d{4}$/.test(digits))return
   detail();busy=true;render();$('feedback').textContent=''
   const code=digits,turn=++generation
   try{
-    const peer=await hello()
+    const peer=await greetForPair(turn)
     if(turn!==generation)return
     const exchange=await makeChannel(peer)
     if(turn!==generation)return
@@ -693,6 +718,7 @@ async function pair(){
     $('home').hidden=true;$('stage').hidden=false
     note('Connected. Approve full-screen sharing on your iPhone.');fit();play(turn)
   }catch(error){
+    if(turn!==generation)return
     const message=await diagnose(error)
     if(turn===generation)end(message,false)
   }
