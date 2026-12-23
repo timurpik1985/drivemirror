@@ -217,10 +217,14 @@ async function greet(s,urls){
   }
   if(urls[0].startsWith('wss:'))throw issue('No trusted connection on 8443. Check the hostname, certificate and hotspot. No code sent.')
   let access=''
-  try{access=(await navigator.permissions.query({name:'local-network'})).state}catch{}
+  const permission=urls[0].startsWith('ws://198.18.0.1:')?'loopback-network':'local-network'
+  for(const name of [permission,'local-network-access']){
+    try{access=(await navigator.permissions.query({name})).state;if(access)break}catch{}
+  }
   if(access==='denied')throw issue('Local access denied for this page. No code sent.')
   if(blocked)throw issue('This browser blocked the local socket. No code sent.')
-  throw issue('No iPhone reply on ports 80 or 8081. Check Fast mode and the hotspot. No code sent.')
+  const hint=permission==='loopback-network'?'Turn off Temporary VPN address in Fast and use the new link.':'Check Fast mode and the hotspot.'
+  throw issue('No reply on ports 80 or 8081. '+hint+' No code sent.')
 }
 // Web Crypto matches the main app's CryptoKit channel. No PIN or token in a URL.
 async function channel(pipe,server){
