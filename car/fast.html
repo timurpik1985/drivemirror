@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DriveMirror · Fast</title>
+<title>DriveMirror · Fast 2</title>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src ws://172.20.10.1:80 ws://172.20.10.1:8081 ws://198.18.0.1:80 ws://198.18.0.1:8081 wss://*:8443; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -34,6 +34,10 @@ body{margin:0;background:#060c16;color:#f4f8ff;font:18px/1.5 -apple-system,Blink
 #connect:disabled svg{display:none}
 #feedback{font-size:16px;line-height:1.45;margin:18px auto 0;position:relative;color:#ffdbab;max-width:44ch}
 #feedback:empty{display:none}
+#checks{margin:12px auto 0;color:#bad1dc;font:500 15px/1.6 system-ui;white-space:pre-line;direction:ltr;position:relative}
+#checks:empty{display:none}
+#entry:has(input:disabled){opacity:.52;cursor:default}
+@media(max-height:650px){#scene{margin-bottom:16px;width:min(95%,43vh)}#checks{margin-top:6px;font-size:14px}}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border:1px solid var(--edge);border-radius:17px;background:#182537;min-height:52px;padding:10px 19px;touch-action:manipulation}
 button:hover,button:focus-visible{background:#253954;border-color:var(--mint)}button:active{background:#466780}
 button:disabled{opacity:.5}
@@ -119,10 +123,11 @@ button:disabled{opacity:.5}
 <label id="server" hidden>Trusted hostname shown on the iPhone
 <input id="name" type="text" inputmode="url" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="253"></label>
 <label id="entry" for="pin"><span id="out" aria-hidden="true"><b class="next"></b><b></b><b></b><b></b></span>
-<input id="pin" type="text" aria-label="Four-digit DriveMirror code" dir="ltr" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
-<button type="button" id="connect"><span id="action">Connect</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+<input id="pin" disabled type="text" aria-label="Four-digit DriveMirror code" dir="ltr" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+<button type="button" id="connect"><span id="action">Check connection</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
 
 <p id="feedback" role="status" aria-live="polite"></p>
+<div id="checks" aria-label="Connection checks"></div>
 <noscript>Enable JavaScript for DriveMirror.</noscript>
 </article>
 </main>
@@ -166,15 +171,16 @@ function openPipe(url){
   const ws=new WebSocket(url,protocol)
   ws.binaryType='arraybuffer'
   let job=null,closed=false
-  function close(){
+  function close(reason='closed'){
     if(closed)return
     closed=true
-    if(job){clearTimeout(job.timer);job.reject(Error('closed'));job=null}
+    if(job){clearTimeout(job.timer);job.reject(Error(reason));job=null}
     try{ws.close()}catch{}
   }
-  ws.onerror=ws.onclose=close
+  ws.onerror=()=>close(ws.readyState===1?'interrupted':'socket error')
+  ws.onclose=()=>close('closed')
   ws.onmessage=({data})=>{
-    if(!job||!(data instanceof ArrayBuffer)||data.byteLength<6||data.byteLength>1500100)return close()
+    if(!job||!(data instanceof ArrayBuffer)||data.byteLength<6||data.byteLength>1500100)return close('invalid reply')
     const header=new DataView(data)
     const entry=job;job=null;clearTimeout(entry.timer)
     entry.resolve({status:header.getUint16(0),seq:header.getUint32(2),body:new Uint8Array(data,6)})
@@ -183,10 +189,10 @@ function openPipe(url){
     return new Promise((resolve,reject)=>{
       if(closed||job)return reject(Error('busy'))
       const send=()=>{
-        if(closed||ws.protocol!==protocol)return close()
+        if(closed||ws.protocol!==protocol)return close('protocol mismatch')
         try{ws.send(text(JSON.stringify([path,msg,pub])))}catch{close()}
       }
-      job={resolve,reject,timer:setTimeout(close,path==='/'?8000:6000)}
+      job={resolve,reject,timer:setTimeout(()=>close(ws.readyState===1?'no greeting':'timeout'),path==='/'?8000:6000)}
       if(ws.readyState===1)send()
       else if(ws.readyState===0)ws.onopen=send
       else close()
@@ -194,13 +200,26 @@ function openPipe(url){
   }
   return {ask,close}
 }
+function checks(s,line){
+  if(s.cancelled)return
+  $('checks').textContent=[...s.results,line].filter(Boolean).join('\n')
+}
 async function greet(s,urls){
-  let blocked=false
+  s.results=[]
   for(const url of urls){
     if(s.cancelled)throw Error()
+    const port=url.split(':').pop().split('/')[0]
+    const label=(url.startsWith('wss:')?'WSS ':'WS ')+port
+    const start=performance.now()
+    const record=status=>{
+      s.results.push(label+' · '+status+' · '+Math.round(performance.now()-start)+' ms')
+      checks(s)
+    }
+    checks(s,label+' · Checking…')
     try{
       const pipe=s.pipe=openPipe(url)
       const result=await pipe.ask('/')
+      if(s.cancelled)throw Error()
       if(result.status===409)throw issue('Already paired. Start a new Fast session on your iPhone.')
       if(result.status===410)throw issue('This code expired. Start Fast again.')
       if(result.status!==200)throw issue('The iPhone refused this viewer. Check Fast mode.')
@@ -208,23 +227,31 @@ async function greet(s,urls){
       if(!/^DM1\.[A-Za-z0-9+/]{87}=$/.test(reply))throw issue('Unexpected phone response. No code sent.')
       const server=Uint8Array.from(atob(reply.slice(4)),c=>c.charCodeAt(0))
       if(server.length!==65||server[0]!==4)throw issue('Invalid phone greeting. No code sent.')
+      try{await crypto.subtle.importKey('raw',server,{name:'ECDH',namedCurve:'P-256'},false,[])}
+      catch{throw issue('Invalid phone key. No code sent.')}
+      if(s.cancelled)throw Error()
+      s.route=url
+      record('Phone replied')
       return server
     }catch(e){
       s.pipe?.close();s.pipe=null
-      if(e.display||s.cancelled)throw e
-      if(e.name==='SecurityError')blocked=true
+      if(s.cancelled)throw e
+      const known=['closed','timeout','socket error','interrupted','no greeting','protocol mismatch','invalid reply']
+      const status=e.name==='SecurityError'?'browser blocked':e.display?'reply refused':known.includes(e.message)?e.message:'open failed'
+      record(status)
+      if(e.display)throw e
     }
   }
-  if(urls[0].startsWith('wss:'))throw issue('No trusted connection on 8443. Check the hostname, certificate and hotspot. No code sent.')
+  const secure=urls[0].startsWith('wss:')
+  const vpn=urls[0].startsWith('ws://198.18.0.1:')
+  const permission='local-network'
   let access=''
-  const permission=urls[0].startsWith('ws://198.18.0.1:')?'loopback-network':'local-network'
-  for(const name of [permission,'local-network-access']){
-    try{access=(await navigator.permissions.query({name})).state;if(access)break}catch{}
-  }
-  if(access==='denied')throw issue('Local access denied for this page. No code sent.')
-  if(blocked)throw issue('This browser blocked the local socket. No code sent.')
-  const hint=permission==='loopback-network'?'Turn off Temporary VPN address in Fast and use the new link.':'Check Fast mode and the hotspot.'
-  throw issue('No reply on ports 80 or 8081. '+hint+' No code sent.')
+  if(!vpn)try{access=await Promise.race([navigator.permissions.query({name:permission}).then(r=>r.state),delay(350)])}catch{}
+  if(!vpn&&['granted','denied','prompt'].includes(access))checks(s,'Local network · '+access)
+  if(!vpn&&access==='denied')throw issue('Local access denied for this page. No code sent.')
+  if(secure)throw issue('Check the iPhone hostname, certificate and hotspot. No code sent.')
+  if(vpn)throw issue('Turn off Temporary VPN address in Fast and use the new link. No code sent.')
+  throw issue('Keep Fast open on the iPhone hotspot. No code sent.')
 }
 // Web Crypto matches the main app's CryptoKit channel. No PIN or token in a URL.
 async function channel(pipe,server){
@@ -299,19 +326,19 @@ function geometry(W,H,w,h,angle,fill){
 }
 const pin=$('pin'),hostname=$('name'),canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false})
 const tls=location.search==='?tls=1'
-let active=null,hideTimer
+let active=null,hideTimer,verified=null
 function notify(msg,info=false){
   $('feedback').dataset.state=info?'info':'error';$('feedback').textContent=msg
 }
 function render(){
   pin.value=pin.value.replace(/[^0-9]/g,'').slice(0,4)
   hostname.disabled=$('connect').disabled=!!active
-  pin.disabled=!!active
+  pin.disabled=!!active||!verified
   if(tls)try{endpoints(location.search,hostname.value)}catch{pin.disabled=true;pin.value=''}
-  $('action').textContent=active?'Connecting…':'Connect'
+  $('action').textContent=active?(active.probe?'Checking…':'Connecting…'):verified?'Connect':$('checks').textContent?'Check again':'Check connection'
   Array.from($('out').children).forEach((b,i)=>{
     b.textContent=i<pin.value.length?'•':''
-    b.classList.toggle('next',i===pin.value.length)
+    b.classList.toggle('next',!pin.disabled&&i===pin.value.length)
   })
 }
 function wake(){
@@ -383,7 +410,7 @@ async function play(s){
 }
 function end(s,msg){
   if(!s||active!==s)return
-  active=null;s.cancelled=true;disconnectCodec(s)
+  verified=null;active=null;s.cancelled=true;disconnectCodec(s)
   const connection=s.pipe
   if(s.token){
     // Allow the one request already in flight to complete before ending.
@@ -408,13 +435,32 @@ async function pair(){
       throw issue('Open the exact secure DriveMirror page shown on your iPhone.')
     urls=endpoints(location.search,hostname.value)
   }catch(e){notify(e.display?e.message:'Invalid Fast address.');if(tls)hostname.focus();return}
+  const route=urls.join('|')
+  if(verified?.route!==route){verified=null;pin.value=''}
+  if(!verified){
+    pin.value=''
+    const s=active={probe:true,cancelled:false}
+    render();notify('Checking the phone. Allow local access if asked.',true)
+    try{
+      const key=await greet(s,urls)
+      if(active!==s)return
+      s.pipe.close()
+      verified={route,key:b64(key),url:s.route}
+      active=null;render()
+      notify('Enter the four digits shown in Fast.',true)
+    }catch(e){end(s,e.display?e.message:'Check failed. No code sent.')}
+    return
+  }
   if(!/^\d{4}$/.test(pin.value)){pin.focus();notify('Enter the four digits from your iPhone.',true);return}
   const s=active={cancelled:false,fill:false,kind:'',angles:{wide:0,tall:0}}
+  const previous=verified
+  verified=null
   let code=pin.value
-  render();notify('Checking the iPhone. Allow local access if asked.',true)
+  pin.value='';render();notify('Confirming the iPhone…',true)
   try{
-    const server=await greet(s,urls)
+    const server=await greet(s,[previous.url,...urls.filter(url=>url!==previous.url)])
     if(active!==s)return
+    if(b64(server)!==previous.key)throw issue('The phone session changed. Check again. No code sent.')
     s.exchange=await channel(s.pipe,server)
     if(active!==s)return
     notify('iPhone reached. Checking code…',true)
@@ -436,7 +482,7 @@ async function pair(){
   }catch(e){end(s,e.display?e.message:s.token?'Local video disconnected. Restart Fast on your iPhone.':'Could not finish pairing. Check the iPhone and restart Fast.')}
 }
 $('server').hidden=!tls
-if(tls)hostname.addEventListener('input',()=>{pin.value='';render();notify('')})
+if(tls)hostname.addEventListener('input',()=>{verified=null;$('checks').textContent='';pin.value='';render();notify('')})
 pin.addEventListener('input',()=>{render();notify('')})
 pin.addEventListener('focus',()=>pin.setSelectionRange(pin.value.length,pin.value.length))
 pin.addEventListener('paste',e=>{
@@ -463,8 +509,8 @@ $('full').onclick=async()=>{
 }
 document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';layout()})
 window.addEventListener('resize',layout)
-window.addEventListener('pagehide',()=>{end(active,'');pin.value='';render()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden)end(active,'Disconnected while hidden.')})
+window.addEventListener('pagehide',()=>{end(active,'');verified=null;pin.value='';$('checks').textContent='';notify('');render()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){end(active,'Disconnected while hidden.');verified=null;pin.value='';render();notify('Check again after returning to Fast.')}})
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.target===hostname)return
   if(active){
@@ -480,5 +526,8 @@ window.addEventListener('keydown',e=>{
   }
 })
 pin.value='';render()
+if(!tls){
+  window.addEventListener('load',()=>{if(!document.hidden&&!active&&!verified)pair()},{once:true})
+}
 </script>
 </html>
