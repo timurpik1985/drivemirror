@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriveMirror · Fast</title>
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src ws://172.20.10.1:80 ws://172.20.10.1:8081 ws://198.18.0.1:80 ws://198.18.0.1:8081 wss://*:8443; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important}
+:root{color-scheme:dark;--mint:#73f1d4;--edge:#324359;--muted:#a9bacf}
+body{margin:0;background:#060c16;color:#f4f8ff;font:18px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+#home{min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden;padding:22px 0;background:linear-gradient(180deg,#050a14 0%,#081421 43%,#060c16 75%)}
+#home article{width:min(84vw,clamp(315px,48vh,416px));margin:auto;position:relative;text-align:center;padding-bottom:clamp(10px,3vh,36px)}
+#scene{width:min(126%,60vh);position:relative;left:50%;transform:translateX(-50%);pointer-events:none;margin:0 0 clamp(30px,6vh,61px);isolation:isolate}
+#scene:before{content:"";position:absolute;bottom:14%;left:50%;transform:translateX(-50%);width:max(110vw,920px);height:62vh;z-index:-2;background:radial-gradient(ellipse 49% 85% at 50% 100%,#5ee5d9ad 0%,#17879677 28%,#13566b42 51%,transparent 93%)}
+.land{display:block;position:absolute;z-index:-1;left:50%;transform:translateX(-50%);top:83%;margin-top:calc(-1 * var(--ridge));width:max(100vw,850px);height:calc(1.5 * var(--ridge));--ridge:clamp(144px,31vh,360px)}
+.car{display:block;width:100%;height:auto;position:relative;filter:drop-shadow(0 10px 16px #02060ba6)}
+#entry{display:block;position:relative;direction:ltr;cursor:text}
+#out{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,1.8vh,16px)}
+#out b{display:grid;width:100%;place-items:center;aspect-ratio:.91;min-height:56px;max-height:112px;border:1px solid #344658;color:var(--mint);background:linear-gradient(160deg,#182738fa,#0d1927fa);border-radius:clamp(15px,2.3vh,22px);box-shadow:inset 0 1px 0 #ffffff0c,0 8px 22px #0002;font:500 clamp(40px,5.8vh,56px)/1 Arial,sans-serif;transition:border-color .15s,box-shadow .15s,background .15s}
+#out b:empty:after{content:"";display:block;width:24%;height:4px;min-width:14px;border-radius:2px;background:#7e95a9}
+#out b.next{border-color:#69decd;box-shadow:inset 0 0 0 1px #68dccb50,0 0 20px #58ead514}
+#out b.next:empty:after{background:#8af4da}
+#entry:focus-within b.next{box-shadow:0 0 0 2px var(--mint),0 0 22px #58ead52e;background:#112d38}
+#pin{position:absolute;z-index:1;inset:0;width:100%;height:100%;margin:0;padding:0;color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent;-webkit-text-security:disc;background:transparent;border:0;outline:0;font-size:22px;cursor:text;direction:ltr}
+#pin::selection{background:transparent;color:transparent}
+#connect{display:flex;align-items:center;justify-content:center;gap:13px;position:relative;margin-top:clamp(18px,3vh,29px);width:100%;height:clamp(58px,8vh,74px);border:0;border-radius:clamp(16px,2.2vh,21px);color:#041d24;background:linear-gradient(105deg,#8af4d4,#51e4d5);font-size:clamp(20px,2.65vh,24px);font-weight:650;letter-spacing:-.04em;box-shadow:inset 0 1px 0 #fff5,0 10px 36px #28d7bd1f;transition:filter .15s,transform .15s}
+#connect svg{height:1.09em;width:1.09em;flex:0 0 auto;transition:transform .15s}
+#connect:focus-visible{outline:3px solid white;outline-offset:5px}
+#connect:enabled:active{transform:scale(.98)}
+#connect:disabled{opacity:.76;cursor:wait}
+#connect:disabled svg{display:none}
+#feedback{font-size:16px;line-height:1.45;margin:18px auto 0;position:relative;color:#ffdbab;max-width:44ch}
+#feedback:empty{display:none}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;border:1px solid var(--edge);border-radius:17px;background:#182537;min-height:52px;padding:10px 19px;touch-action:manipulation}
+button:hover,button:focus-visible{background:#253954;border-color:var(--mint)}button:active{background:#466780}
+button:disabled{opacity:.5}
+#stage{background:#000;position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+
+#server{position:relative;display:block;text-align:left;color:var(--muted);font-size:15px;margin:-12px 0 16px}
+#name{display:block;width:100%;padding:13px;margin-top:7px;font:inherit;font-size:18px;color:#fff;background:#142331;border:1px solid var(--edge);border-radius:12px}
+#name:focus{outline:2px solid var(--mint)}
+#feedback[data-state=info]{color:var(--mint)}
+#screen{position:absolute;left:50%;top:50%;transform-origin:center;pointer-events:none}
+#waiting{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:12px 12% 78px;color:#e0f5fc;background:#07141f}
+#controls{display:flex;position:absolute;inset:auto 0 0;gap:8px;justify-content:center;flex-wrap:wrap;padding:30px 8px max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#040b12d9 44%);transition:opacity .18s}
+#controls button{font-weight:600;font-size:16px;min-height:48px;padding:8px 16px;border-radius:14px;border-color:#ffffff2e;background:#152536eb}
+#controls button:focus-visible{outline:2px solid var(--mint)}
+#controls button:active{background:#1b685c}
+#controls #leave{color:var(--mint)}
+#stage.quiet #controls:not(:focus-within){opacity:0;pointer-events:none}
+@media(max-height:550px){#home{padding:12px 0}#scene{width:min(100%,47vh);margin-bottom:21px}#home article{padding-bottom:0}#out b{max-height:70px;aspect-ratio:auto;height:15vh}#connect{height:53px;margin-top:15px}#feedback{margin-top:10px;font-size:14px}}
+@media(max-height:390px){#scene{display:none}#server{margin-top:0}}
+@media(max-width:560px){#controls{gap:5px}#controls button{font-size:14px;padding:8px}}
+@media(prefers-reduced-motion:reduce){#connect,#out b,#controls{transition:none}}
+</style>
+<main id="home" aria-label="DriveMirror Fast">
+<article>
+<div id="scene" aria-hidden="true"><svg class="land" viewBox="0 0 1600 440" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+ <linearGradient id="far" x2="0" y2="1"><stop stop-color="#24526a"/><stop offset="1" stop-color="#174057"/></linearGradient>
+ <linearGradient id="near" x2="0" y2="1"><stop stop-color="#0b1d31"/><stop offset="1" stop-color="#0b2537"/></linearGradient>
+ <linearGradient id="road" x2="0" y2="1"><stop stop-color="#0c202e"/><stop offset=".22" stop-color="#091723"/><stop offset="1" stop-color="#060c16" stop-opacity="0"/></linearGradient>
+ <linearGradient id="edge"><stop stop-color="#214252" stop-opacity="0"/><stop offset=".4" stop-color="#70dbda"/><stop offset=".5" stop-color="#d0fffe"/><stop offset=".6" stop-color="#70dbda"/><stop offset="1" stop-color="#214252" stop-opacity="0"/></linearGradient>
+ <linearGradient id="lanes" x2="0" y2="1"><stop stop-color="#7cede0" stop-opacity=".28"/><stop offset=".68" stop-color="#2da6b6" stop-opacity=".06"/><stop offset="1" stop-color="#2da6b6" stop-opacity="0"/></linearGradient>
+</defs>
+<path fill="url(#far)" opacity=".6" d="M0 155 65 174 125 161 225 198 294 185 378 215 412 210 484 231 555 226 641 255 855 263 966 246 1054 228 1099 231 1192 194 1225 201 1296 174 1367 192 1458 155 1540 169 1600 142V294H0Z"/>
+<path fill="#123047" opacity=".78" d="M0 128 46 146 73 151 158 189 202 184 295 219 360 224 398 238 432 234 505 251 569 254 669 274 929 269 1002 251 1034 251 1111 231 1137 235 1213 210 1254 217 1342 196 1374 200 1459 172 1496 177 1600 133V294H0Z"/>
+<path fill="url(#near)" d="M0 183 52 189 118 215 162 210 218 223 237 236 289 238 407 259 470 261 564 275 758 288 997 280 1097 264 1172 254 1227 251 1300 231 1379 222 1442 202 1503 205 1600 175V294H0Z"/>
+<path fill="#091523" d="M0 221 57 230 110 248 179 250 237 265 328 265 424 277 467 275 550 286 800 291 1068 283 1127 278 1212 275 1290 263 1330 266 1392 253 1462 244 1546 218 1600 211V295H0Z"/>
+<path fill="url(#road)" d="M0 293H1600V440H0z"/>
+<path stroke="url(#edge)" opacity=".52" d="M0 293H1600"/>
+<path fill="url(#lanes)" d="M668 293h8L235 440h-42zM932 293h-8l441 147h42z M600 293H595L0 366v4zM1000 293h5l595 73v4z"/>
+</svg><svg class="car" viewBox="0 0 720 264" aria-hidden="true" fill="none">
+<defs>
+<linearGradient id="metal" x2=".05" y2="1"><stop stop-color="#b0dbe4"/><stop offset=".034" stop-color="#40586e"/><stop offset=".23" stop-color="#1d364e"/><stop offset=".34" stop-color="#5d7990"/><stop offset=".43" stop-color="#22384c"/><stop offset=".58" stop-color="#122235"/><stop offset=".75" stop-color="#071323"/><stop offset="1" stop-color="#030710"/></linearGradient>
+<linearGradient id="glass" x2=".15" y2="1"><stop stop-color="#13283b"/><stop offset=".28" stop-color="#1b3549"/><stop offset=".64" stop-color="#101e31"/><stop offset="1" stop-color="#050b15"/></linearGradient>
+<linearGradient id="hood" x2="0" y2="1"><stop stop-color="#263d53"/><stop offset=".27" stop-color="#1e3248"/><stop offset="1" stop-color="#0c1729"/></linearGradient>
+<linearGradient id="rim"><stop stop-color="#49afc4"/><stop offset=".22" stop-color="#375e78"/><stop offset="1" stop-color="#172a40" stop-opacity="0"/></linearGradient>
+<linearGradient id="lamp"><stop stop-color="#8ae9ff"/><stop offset=".3" stop-color="#fff"/><stop offset="1" stop-color="#97ffff"/></linearGradient>
+<radialGradient id="reflection"><stop stop-color="#49daca" stop-opacity=".58"/><stop offset="1" stop-color="#207eab" stop-opacity="0"/></radialGradient>
+<radialGradient id="glint"><stop stop-color="#dafdff"/><stop offset=".35" stop-color="#75f9ff" stop-opacity=".64"/><stop offset="1" stop-color="#50ddff" stop-opacity="0"/></radialGradient>
+<filter id="glow" x="-50%" y="-150%" width="200%" height="400%"><feGaussianBlur stdDeviation="8"/></filter>
+<path id="strip" d="M118 122Q159 124 210 137L249 149 206 143Q158 137 131 137L122 131Z"/>
+<g id="carhalf">
+ <path fill="#03080e" d="M99 156H165L157 234Q157 241 150 241H110Q100 241 100 233Z"/>
+ <path fill="#0c1927" stroke="#45617a" stroke-width="1.5" d="M177 97 139 94Q120 94 116 84L111 74Q110 68 117 68H142Q155 68 157 80L159 86 180 88Z"/>
+ <path fill="#82b7c7" d="M112 74Q110 66 142 68Q154 68 156 77Q152 71 140 71H118Z"/>
+ <path fill="url(#metal)" d="M361 8Q233 8 212 23Q201 30 158 91L123 104Q104 114 103 142L96 170 101 209 115 220 172 225H361Z"/>
+ <path fill="#050c14" d="M361 14Q242 14 218 25L170 94Q257 88 361 87Z"/>
+ <path fill="url(#glass)" d="M361 17Q245 16 221 27L178 89Q274 83 361 84Z"/>
+ <path fill="#86d5eb" opacity=".09" d="M176 89 221 27Q243 17 311 17L224 86Z"/>
+ <path stroke="#caeff5" stroke-width="1.8" d="M360 8Q235 8 212 23Q201 30 158 91"/>
+ <path fill="url(#hood)" d="M158 96Q241 90 361 90V153L257 150Q199 136 158 96Z"/>
+ <path fill="#d4fbff" fill-opacity=".17" d="M144 100 175 93 242 139 232 135Z"/>
+ <path fill="url(#rim)" d="M105 125Q109 105 159 94L232 137 202 129Q121 106 105 125Z"/>
+ <path stroke="#8fdddf" stroke-width="1.5" d="M106 123Q111 107 158 91"/>
+ <path fill="#030a15" d="M110 115Q199 124 259 153L148 146Q123 144 110 115Z"/>
+ <path fill="#07121f" d="M110 152 161 168 207 198 169 211 126 205 108 188Z"/>
+ <path fill="#010610" d="M117 156 147 166 169 199 133 199 121 191Z"/>
+ <path stroke="#1b5263" stroke-width="2.3" d="M119 158 132 192 168 201"/>
+ <path fill="#020812" d="M361 183 251 185Q235 186 217 196L178 215H361Z"/>
+ <path stroke="#355167" stroke-width="1.8" d="M115 206 172 216 225 194Q236 189 259 188L360 187"/>
+ <path stroke="#267586" stroke-width="1.3" d="M102 211Q132 225 226 224H360"/>
+ <use href="#strip" fill="#59eaff" filter="url(#glow)"/>
+ <use href="#strip" fill="url(#lamp)"/>
+ <path d="M121 126 169 131 226 142" stroke="white" stroke-width="3.5"/>
+ <ellipse cx="145" cy="131" rx="138" ry="3" fill="url(#glint)"/>
+ <ellipse cx="146" cy="131" rx="45" ry="16" fill="url(#glint)"/>
+</g></defs>
+<ellipse fill="url(#reflection)" cx="360" cy="228" rx="355" ry="35"/>
+<ellipse fill="#01050c" cx="360" cy="227" rx="259" ry="10"/>
+<use href="#carhalf"/><use href="#carhalf" transform="translate(720 0) scale(-1 1)"/>
+<path d="M252 151Q360 159 468 151" stroke="#5d91a3" stroke-opacity=".47" stroke-width="1.5"/>
+<path d="M209 221H511" stroke="#2b434e" stroke-width="1.3"/>
+</svg></div>
+<label id="server" hidden>Trusted hostname shown on the iPhone
+<input id="name" type="text" inputmode="url" dir="ltr" spellcheck="false" autocomplete="off" autocapitalize="off" maxlength="253"></label>
+<label id="entry" for="pin"><span id="out" aria-hidden="true"><b class="next"></b><b></b><b></b><b></b></span>
+<input id="pin" type="text" aria-label="Four-digit DriveMirror code" dir="ltr" inputmode="numeric" pattern="[0-9]*" maxlength="4" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></label>
+<button type="button" id="connect"><span id="action">Connect</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+
+<p id="feedback" role="status" aria-live="polite"></p>
+<noscript>Enable JavaScript for DriveMirror.</noscript>
+</article>
+</main>
+<section id="stage" hidden aria-label="Shared screen">
+<canvas id="screen" aria-label="Mirrored iPhone display"></canvas>
+<div id="waiting" role="status">Paired. Waiting for the iPhone clock…</div>
+<nav id="controls" aria-label="Display">
+<button id="fit">Fill</button><button id="rotate">Rotate ↻</button><button id="flip">Flip 180°</button>
+<button id="full">Full screen</button><button id="leave">Disconnect</button>
+</nav>
+</section>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const text=s=>new TextEncoder().encode(s)
+const decode=bytes=>new TextDecoder().decode(bytes)
+const b64=bytes=>btoa(String.fromCharCode(...bytes))
+const concat=(x,y)=>{const out=new Uint8Array(x.length+y.byteLength);out.set(x);out.set(new Uint8Array(y),x.length);return out}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+const issue=msg=>Object.assign(new Error(msg),{display:true})
+const JPEG_SWITCH=2147483647
+const protocol='drivemirror-fast-v1'
+function endpoints(mode,hostname=''){
+  if(mode==='?tls=1'){
+    const host=hostname.trim().toLowerCase()
+    const labels=host.split('.')
+    if(host.length>253||labels.length<2||
+       !labels.every(x=>/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(x))||
+       !/^[a-z]{2,63}$/.test(labels.at(-1))||
+       /(?:^|\.)(?:local|localhost|test|invalid|example|internal|lan|onion|arpa)$/.test(host)){
+      throw issue('Enter only the trusted hostname shown on your iPhone.')
+    }
+    return ['wss://'+host+':8443/']
+  }
+  if(!['','?vpn=1','?v=7'].includes(mode))throw issue('Open the exact Fast address from DriveMirror.')
+  const ip=mode==='?vpn=1'?'198.18.0.1':'172.20.10.1'
+  return ['ws://'+ip+':80/','ws://'+ip+':8081/']
+}
+// Exactly one outstanding request. A timeout invalidates this connection.
+function openPipe(url){
+  const ws=new WebSocket(url,protocol)
+  ws.binaryType='arraybuffer'
+  let job=null,closed=false
+  function close(){
+    if(closed)return
+    closed=true
+    if(job){clearTimeout(job.timer);job.reject(Error('closed'));job=null}
+    try{ws.close()}catch{}
+  }
+  ws.onerror=ws.onclose=close
+  ws.onmessage=({data})=>{
+    if(!job||!(data instanceof ArrayBuffer)||data.byteLength<6||data.byteLength>1500100)return close()
+    const header=new DataView(data)
+    const entry=job;job=null;clearTimeout(entry.timer)
+    entry.resolve({status:header.getUint16(0),seq:header.getUint32(2),body:new Uint8Array(data,6)})
+  }
+  function ask(path,msg='',pub=''){
+    return new Promise((resolve,reject)=>{
+      if(closed||job)return reject(Error('busy'))
+      const send=()=>{
+        if(closed||ws.protocol!==protocol)return close()
+        try{ws.send(text(JSON.stringify([path,msg,pub])))}catch{close()}
+      }
+      job={resolve,reject,timer:setTimeout(close,path==='/'?8000:6000)}
+      if(ws.readyState===1)send()
+      else if(ws.readyState===0)ws.onopen=send
+      else close()
+    })
+  }
+  return {ask,close}
+}
+async function greet(s,urls){
+  let blocked=false
+  for(const url of urls){
+    if(s.cancelled)throw Error()
+    try{
+      const pipe=s.pipe=openPipe(url)
+      const result=await pipe.ask('/')
+      if(result.status===409)throw issue('Already paired. Start a new Fast session on your iPhone.')
+      if(result.status===410)throw issue('This code expired. Start Fast again.')
+      if(result.status!==200)throw issue('The iPhone refused this viewer. Check Fast mode.')
+      const reply=decode(result.body)
+      if(!/^DM1\.[A-Za-z0-9+/]{87}=$/.test(reply))throw issue('Unexpected phone response. No code sent.')
+      const server=Uint8Array.from(atob(reply.slice(4)),c=>c.charCodeAt(0))
+      if(server.length!==65||server[0]!==4)throw issue('Invalid phone greeting. No code sent.')
+      return server
+    }catch(e){
+      s.pipe?.close();s.pipe=null
+      if(e.display||s.cancelled)throw e
+      if(e.name==='SecurityError')blocked=true
+    }
+  }
+  if(urls[0].startsWith('wss:'))throw issue('No trusted connection on 8443. Check the hostname, certificate and hotspot. No code sent.')
+  let access=''
+  try{access=(await navigator.permissions.query({name:'local-network'})).state}catch{}
+  if(access==='denied')throw issue('Local access denied for this page. No code sent.')
+  if(blocked)throw issue('This browser blocked the local socket. No code sent.')
+  throw issue('No iPhone reply on ports 80 or 8081. Check Fast mode and the hotspot. No code sent.')
+}
+// Web Crypto matches the main app's CryptoKit channel. No PIN or token in a URL.
+async function channel(pipe,server){
+  const api=crypto.subtle, curve={name:'ECDH',namedCurve:'P-256'}
+  const keys=await api.generateKey(curve,false,['deriveBits'])
+  const pub=new Uint8Array(await api.exportKey('raw',keys.publicKey))
+  const remote=await api.importKey('raw',server,curve,false,[])
+  const shared=await api.deriveBits({name:'ECDH',public:remote},keys.privateKey,256)
+  const secret=await api.importKey('raw',shared,'HKDF',false,['deriveKey'])
+  const key=await api.deriveKey({name:'HKDF',hash:'SHA-256',salt:text('DriveMirror v1'),info:concat(server,pub)},
+    secret,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+  let count=0
+  return async function exchange(path,value,revision=0){
+    const pairing=path==='/pair',n=pairing?0:++count
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const clear=text(pairing?value:[value,n,revision].join(':'))
+    const data=await api.encrypt({name:'AES-GCM',iv,additionalData:text('request'+path)},key,clear)
+    const r=await pipe.ask(path,b64(concat(iv,data)),pairing?b64(pub):'')
+    if(r.status===200){
+      const additionalData=text('response'+path+':'+n+':'+r.seq)
+      r.body=new Uint8Array(await api.decrypt({name:'AES-GCM',iv:r.body.subarray(0,12),additionalData},key,r.body.subarray(12)))
+    }
+    return r
+  }
+}
+function h264Header(bytes){
+  let idr=false,codec=''
+  for(let i=0;i+3<bytes.length;i++){
+    if(bytes[i]!==0||bytes[i+1]!==0||bytes[i+2]!==1)continue
+    const type=bytes[i+3]&31
+    if(type===5){idr=true;break}
+    if(type===7&&i+6<bytes.length){
+      codec='avc1.'+[...bytes.subarray(i+4,i+7)].map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
+    }
+  }
+  return {idr,codec}
+}
+function disconnectCodec(s){
+  try{s.decoder?.close()}catch{}
+  s.decoder=null
+  if(s.job){const job=s.job;s.job=null;clearTimeout(job.timer);job.reject(Error('stopped'))}
+}
+async function videoImage(s,bytes){
+  const {idr,codec}=h264Header(bytes)
+  if(!s.decoder||s.decoder.state==='closed'||(codec&&codec!==s.codec)){
+    disconnectCodec(s)
+    if(!idr)throw Error('keyframe')
+    s.codec=codec||'avc1.42E01F'
+    const decoder=s.decoder=new VideoDecoder({
+      output(frame){
+        if(s.cancelled||s.decoder!==decoder||!s.job){frame.close();return}
+        const job=s.job;s.job=null;clearTimeout(job.timer);job.resolve(frame)
+      },
+      error(){
+        if(s.decoder===decoder)disconnectCodec(s)
+      }
+    })
+    decoder.configure({codec:s.codec,optimizeForLatency:true})
+  }
+  return new Promise((resolve,reject)=>{
+    s.job={resolve,reject,timer:setTimeout(()=>disconnectCodec(s),1500)}
+    try{
+      s.decoder.decode(new EncodedVideoChunk({type:idr?'key':'delta',timestamp:Math.round(performance.now()*1000),data:bytes}))
+    }catch{disconnectCodec(s)}
+  })
+}
+function isJpeg(data){return data[0]===255&&data[1]===216}
+function geometry(W,H,w,h,angle,fill){
+  const sideways=angle%180!==0
+  const k=(fill?Math.max:Math.min)(W/(sideways?h:w),H/(sideways?w:h))
+  return [Math.round(w*k),Math.round(h*k)]
+}
+const pin=$('pin'),hostname=$('name'),canvas=$('screen'),ctx=canvas.getContext('2d',{alpha:false})
+const tls=location.search==='?tls=1'
+let active=null,hideTimer
+function notify(msg,info=false){
+  $('feedback').dataset.state=info?'info':'error';$('feedback').textContent=msg
+}
+function render(){
+  pin.value=pin.value.replace(/[^0-9]/g,'').slice(0,4)
+  hostname.disabled=$('connect').disabled=!!active
+  pin.disabled=!!active
+  if(tls)try{endpoints(location.search,hostname.value)}catch{pin.disabled=true;pin.value=''}
+  $('action').textContent=active?'Connecting…':'Connect'
+  Array.from($('out').children).forEach((b,i)=>{
+    b.textContent=i<pin.value.length?'•':''
+    b.classList.toggle('next',i===pin.value.length)
+  })
+}
+function wake(){
+  clearTimeout(hideTimer)
+  $('stage').classList.remove('quiet')
+  if(active&&$('waiting').hidden)hideTimer=setTimeout(()=>$('stage').classList.add('quiet'),3600)
+}
+function layout(){
+  if(!active||!active.kind)return
+  const angle=active.angles[active.kind]
+  const [w,h]=geometry($('stage').clientWidth,$('stage').clientHeight,canvas.width,canvas.height,angle,active.fill)
+  canvas.style.width=w+'px';canvas.style.height=h+'px'
+  canvas.style.transform='translate(-50%,-50%) rotate('+angle+'deg)'
+  $('fit').textContent=active.fill?'Fit':'Fill'
+}
+function paint(s,im){
+  if(active!==s)return
+  const w=im.displayWidth||im.width,h=im.displayHeight||im.height
+  if(!w||!h||w>4096||h>4096)throw Error('bad size')
+  if(canvas.width!==w||canvas.height!==h||!s.kind){
+    canvas.width=w;canvas.height=h
+    s.kind=w>h?'wide':'tall'
+    layout()
+  }
+  ctx.drawImage(im,0,0,w,h)
+  if(!$('waiting').hidden){$('waiting').hidden=true;wake()}
+}
+async function play(s){
+  let revision=0,last=performance.now(),retryStart=0
+  s.jpeg=typeof VideoDecoder!=='function'||typeof EncodedVideoChunk!=='function'
+  let switching=s.jpeg
+  while(active===s){
+    const response=s.pending=s.exchange('/frame',s.token,switching?JPEG_SWITCH:revision)
+    const {status,seq,body}=await response
+    s.pending=null
+    if(active!==s)return
+    if(status===202||status===204){
+      if(performance.now()-last>25000)throw issue('No new frames. Check the iPhone and restart Fast.')
+      if(performance.now()-last>6500){
+        $('waiting').textContent='Waiting for the next iPhone picture…';$('waiting').hidden=false;wake()
+      }
+      await delay(25)
+      continue
+    }
+    if(status!==200||seq<=revision)throw issue('The iPhone ended the session. Restart Fast.')
+    const jpeg=isJpeg(body)
+    if(switching&&!jpeg){
+      if(!retryStart)retryStart=performance.now()
+      if(performance.now()-retryStart>3000)throw issue('JPEG fallback was unavailable. Restart Fast.')
+      await delay(25);continue
+    }
+    let image
+    try{
+      if(jpeg){
+        disconnectCodec(s);s.jpeg=true
+        image=await createImageBitmap(new Blob([body],{type:'image/jpeg'}))
+      }else image=await videoImage(s,body)
+      if(active!==s)return
+      paint(s,image)
+      revision=seq;switching=false;last=performance.now()
+    }catch{
+      if(active!==s)return
+      if(jpeg||s.jpeg)throw issue('The display could not draw the picture.')
+      disconnectCodec(s);s.jpeg=true;switching=true
+      $('waiting').textContent='Trying the compatible video format…'
+      $('waiting').hidden=false;wake()
+    }finally{image?.close()}
+  }
+}
+function end(s,msg){
+  if(!s||active!==s)return
+  active=null;s.cancelled=true;disconnectCodec(s)
+  const connection=s.pipe
+  if(s.token){
+    // Allow the one request already in flight to complete before ending.
+    const timer=setTimeout(()=>connection?.close(),1800)
+    Promise.resolve(s.pending).then(()=>s.exchange('/end',s.token)).catch(()=>{}).finally(()=>{
+      clearTimeout(timer);connection?.close();s.token=''
+    })
+  }else connection?.close()
+  clearTimeout(hideTimer)
+  $('stage').hidden=true;$('home').hidden=false
+  canvas.width=canvas.height=1
+  if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
+  pin.value='';render();notify(msg)
+}
+async function pair(){
+  if(active)return
+  let urls
+  try{
+    if(!window.isSecureContext||!window.crypto?.subtle||!ctx||window.top!==window||
+       location.origin!=='https://timurpik1985.github.io'||location.hash||
+       !['/drivemirror/car/fast.html','/drivemirror/car/'].includes(location.pathname))
+      throw issue('Open the exact secure DriveMirror page shown on your iPhone.')
+    urls=endpoints(location.search,hostname.value)
+  }catch(e){notify(e.display?e.message:'Invalid Fast address.');if(tls)hostname.focus();return}
+  if(!/^\d{4}$/.test(pin.value)){pin.focus();notify('Enter the four digits from your iPhone.',true);return}
+  const s=active={cancelled:false,fill:false,kind:'',angles:{wide:0,tall:0}}
+  let code=pin.value
+  render();notify('Checking the iPhone. Allow local access if asked.',true)
+  try{
+    const server=await greet(s,urls)
+    if(active!==s)return
+    s.exchange=await channel(s.pipe,server)
+    if(active!==s)return
+    notify('iPhone reached. Checking code…',true)
+    pin.value='';render()
+    const request=s.exchange('/pair',code)
+    code=''
+    const result=await request
+    if(active!==s)return
+    if(result.status!==200){
+      throw issue(({403:'Check the four digits on your iPhone.',409:'Another display is paired. Restart Fast.',410:'Code expired. Restart Fast.',429:'Too many attempts. Restart Fast on your iPhone.'})[result.status]||'The phone refused pairing.')
+    }
+    const token=decode(result.body)
+    if(!/^[0-9a-f]{64}$/.test(token))throw issue('Invalid response from the phone.')
+    s.token=token
+    $('home').hidden=true;$('stage').hidden=false
+    $('waiting').textContent='Paired. Waiting for the iPhone clock…'
+    $('waiting').hidden=false;wake()
+    await play(s)
+  }catch(e){end(s,e.display?e.message:s.token?'Local video disconnected. Restart Fast on your iPhone.':'Could not finish pairing. Check the iPhone and restart Fast.')}
+}
+$('server').hidden=!tls
+if(tls)hostname.addEventListener('input',()=>{pin.value='';render();notify('')})
+pin.addEventListener('input',()=>{render();notify('')})
+pin.addEventListener('focus',()=>pin.setSelectionRange(pin.value.length,pin.value.length))
+pin.addEventListener('paste',e=>{
+  e.preventDefault()
+  const value=(e.clipboardData?.getData('text/plain')||'').trim()
+  if(!active&&!pin.disabled&&/^\d{4}$/.test(value)){pin.value=value;render();notify('')}
+})
+$('connect').onclick=pair
+$('leave').onclick=()=>end(active,'Disconnected.')
+$('fit').onclick=()=>{if(active){active.fill=!active.fill;layout();wake()}}
+function rotate(deg){
+  if(!active?.kind)return
+  const a=active.angles,k=active.kind
+  a[k]=(a[k]+deg)%360;layout();wake()
+}
+$('rotate').onclick=()=>rotate(90)
+$('flip').onclick=()=>rotate(180)
+$('stage').addEventListener('pointerdown',wake)
+$('controls').onclick=e=>{if(e.detail)e.target.closest('button')?.blur()}
+$('full').hidden=!document.fullscreenEnabled
+$('full').onclick=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await $('stage').requestFullscreen()}catch{}
+  wake()
+}
+document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';layout()})
+window.addEventListener('resize',layout)
+window.addEventListener('pagehide',()=>{end(active,'');pin.value='';render()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)end(active,'Disconnected while hidden.')})
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing||e.target===hostname)return
+  if(active){
+    if(e.key==='Escape'&&!document.fullscreenElement)end(active,'Disconnected.')
+    return
+  }
+  if(e.key==='Enter'){e.preventDefault();pair();return}
+  if(e.target===pin||pin.disabled)return
+  if(/^\d$/.test(e.key)||e.key==='Backspace'){
+    e.preventDefault()
+    pin.value=e.key==='Backspace'?pin.value.slice(0,-1):pin.value+e.key
+    render();notify('')
+  }
+})
+pin.value='';render()
+</script>
+</html>
